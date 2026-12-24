@@ -8,27 +8,29 @@ Tirupati Live plays the current TTD (SVBC) broadcast in YouTube.
 
 1. Copy `EasyTV.apk` to the TV and install it, for example with a USB stick and a file manager app.
 2. Connect the TV and the Airtel box to the same Wi-Fi.
-3. Open Easy TV, move to **Setup** and hold OK.
+3. Open Easy TV, open **Settings**.
 4. **Airtel HDMI input**: choose the input, then test it.
 5. **Airtel box**: find it, look at the 6-character code on the Airtel picture, come back to Easy TV
-   setup and type the code.
+   Settings and type the code.
 6. **Channels**: compare the numbers with the Airtel remote and correct them.
 7. **Always show Easy TV**: switch on Easy TV under Accessibility, so that the Home button and
    start-up lead here.
 
 When the TV turns on it then shows the Easy TV buttons, and so does the Home button. It can go to the
 last channel watched instead. On Xiaomi TVs, which open PatchWall from the Home button, Easy TV opens
-over PatchWall. "When the TV turns on" in Setup changes what is shown.
+over PatchWall. "When the TV turns on" in Settings changes what is shown.
 
-"Original home screen", next to Setup, shows the TV's own home screen. Press Home to return.
+"Original home screen", next to Settings, shows the TV's own home screen. Press Home to return.
+
+Settings > Theme offers four looks: Art Deco, Kolam, Cinema and Daylight.
 
 ## If "Always show" turns itself off
 
 Android 13 and later block this switch for apps installed from a file, and some TVs clear it. First
-try Setup, "Allow restricted settings", and look for "Allow restricted settings". Many TVs do not
+try Settings, "Allow restricted settings", and look for "Allow restricted settings". Many TVs do not
 offer it.
 
-The lasting fix needs no computer: turn on USB debugging as in step 1 below, then in Setup choose
+The lasting fix needs no computer: turn on USB debugging as in step 1 below, then in Settings choose
 "Always show does not stay on?" and "Fix now". Easy TV connects to the TV's own debugging service and
 the TV asks you to allow it. If the TV does not offer that service to apps, use a computer with ADB:
 
@@ -51,12 +53,12 @@ Easy TV then switches "Always show" on by itself whenever it opens and when the 
 Some Xiaomi TVs force-stop every added app about two seconds after the Power button is pressed, and
 only start the chosen home app again. "Fix now" asks the TV to make Easy TV the home app, lets it open
 by itself, and says whether the TV accepted. Run it again after updating from a version before 1.7.
-"Start-up report" in Setup shows what happened the last time the TV turned off and on.
+"Start-up report" in Settings shows what happened the last time the TV turned off and on.
 
 ## If the wrong channel opens
 
 The box's idle screen can swallow the first digit. Easy TV clears that screen first, then types the
-number twice, unless it changed the channel in the last two minutes. In Setup, "If the wrong channel
+number twice, unless it changed the channel in the last two minutes. In Settings, "If the wrong channel
 opens" can turn the second time off, press OK after the number, or press Live TV before it.
 
 Channel numbers come from public listings: Sun TV HD 755, Vijay HD 759, K TV HD 757 and Vasanth TV 771

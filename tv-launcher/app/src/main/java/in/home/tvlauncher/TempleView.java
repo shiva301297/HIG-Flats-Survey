@@ -28,8 +28,8 @@ final class TempleView extends View {
     protected void onDraw(Canvas canvas) {
         boolean focused = false;
         for (int state : getDrawableState()) focused |= state == android.R.attr.state_focused;
-        int stone = focused ? Ui.INK : Ui.JASMINE;
-        int gap = focused ? Ui.TURMERIC : Ui.PEACOCK_LIGHT;
+        int stone = focused ? Ui.look.selectedText : Ui.look.text;
+        int gap = focused ? Ui.look.selected : Ui.look.panel;
         // Drawn on a grid 100 wide and 120 high, scaled to fit and standing on the bottom edge.
         float unit = Math.min(getWidth() / 100f, getHeight() / 120f);
         canvas.translate((getWidth() - 100 * unit) / 2, getHeight() - 120 * unit);

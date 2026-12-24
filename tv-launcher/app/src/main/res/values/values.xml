@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Easy TV</string>
-    <string name="setup">Easy TV setup</string>
+    <string name="setup">Easy TV settings</string>
     <string name="keeper_label">Easy TV: always show my home screen</string>
     <string name="keeper_description">Opens Easy TV whenever the TV shows its normal home screen. It sees which app is open and when the Home button is pressed. It does not read the screen or keep anything.</string>
     <style name="Launcher" parent="@android:style/Theme.Material.NoActionBar">

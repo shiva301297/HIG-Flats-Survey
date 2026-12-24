@@ -57,13 +57,14 @@ public class SetupActivity extends Activity {
     }
 
     private void build() {
+        Ui.prepare(this);
         // Rebuilding must not lose the place in the list.
         View focused = list.getFocusedChild();
         if (focused != null) selected = list.indexOfChild(focused);
         list.removeAllViews();
-        TextView title = Ui.label(this, "Easy TV setup", 30, true);
+        TextView title = Ui.label(this, "Easy TV settings", 30, true);
         list.addView(title);
-        list.addView(new DecoDivider(this), new LinearLayout.LayoutParams(-1, Ui.dp(this, 26)));
+        list.addView(new DividerView(this), new LinearLayout.LayoutParams(-1, Ui.dp(this, 26)));
 
         String input = settings.getString(Settings.HDMI_INPUT, null);
         String box = settings.getString(Settings.BOX_NAME, null);
@@ -95,6 +96,15 @@ public class SetupActivity extends Activity {
         row("Start-up report", "Take a photo of this", () -> message(Startup.report(this)));
         row("Allow restricted settings", "If the TV offers it", this::openAppInfo);
 
+        heading("Appearance");
+        String[] looks = new String[Look.values().length];
+        for (int i = 0; i < looks.length; i++) looks[i] = Look.values()[i].title;
+        int look = Ui.look.ordinal();
+        row("Theme", looks[look], () -> Ui.choose(this, "Theme", looks, look, i -> {
+            settings.edit().putString(Settings.LOOK, Look.values()[i].name()).apply();
+            build();
+        }));
+
         heading("If the wrong channel opens");
         option("Type the number twice", Settings.TYPE_TWICE, true, "On", "Off");
         option("Press OK after the number", Settings.PRESS_OK, false, "On", "Off");
@@ -111,7 +121,7 @@ public class SetupActivity extends Activity {
 
         heading("TV");
         row("Open TV settings", "", () -> open(android.provider.Settings.ACTION_SETTINGS));
-        row("Finish setup", "", this::finish);
+        row("Close settings", "", this::finish);
 
         View target = list.getChildAt(Math.min(selected, list.getChildCount() - 1));
         target.post(target::requestFocus);

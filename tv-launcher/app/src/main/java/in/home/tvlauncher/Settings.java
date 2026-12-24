@@ -20,6 +20,7 @@ final class Settings {
     static final String FIRST_KEY = "first_key";
     static final String PRESS_OK = "press_ok";
     static final String KEEPER_PAUSED_UNTIL = "keeper_paused_until";
+    static final String LOOK = "look";
     static final String TYPE_TWICE = "type_twice";
     static final String CHANNEL_AT_START = "channel_at_start";
     private static final String LAST_CHANNEL = "last_channel";

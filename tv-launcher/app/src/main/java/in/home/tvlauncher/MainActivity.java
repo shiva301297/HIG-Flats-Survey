@@ -51,8 +51,6 @@ public class MainActivity extends Activity {
         page.setPadding(dp(40), dp(18), dp(40), dp(18));
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         opening = new TextView(this);
-        opening.setBackgroundColor(Ui.PEACOCK);
-        opening.setTextColor(Ui.JASMINE);
         opening.setTextSize(44);
         opening.setGravity(Gravity.CENTER);
         opening.setVisibility(View.GONE);
@@ -121,9 +119,12 @@ public class MainActivity extends Activity {
     }
 
     private void build() {
+        Ui.prepare(this);
+        opening.setBackgroundColor(Ui.look.background);
+        opening.setTextColor(Ui.look.text);
         page.removeAllViews();
         page.addView(header());
-        page.addView(new DecoDivider(this), new LinearLayout.LayoutParams(-1, dp(22)));
+        page.addView(new DividerView(this), new LinearLayout.LayoutParams(-1, dp(22)));
 
         LinearLayout columns = new LinearLayout(this);
         page.addView(columns, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -167,12 +168,8 @@ public class MainActivity extends Activity {
         TextView original = footerButton("Original home screen");
         original.setOnClickListener(v -> Tv.showOriginalHome(this));
         footer.addView(original);
-        TextView setup = footerButton("Setup: hold OK");
-        // A long press keeps the settings out of the way of accidental clicks.
-        setup.setOnLongClickListener(v -> {
-            startActivity(new Intent(this, SetupActivity.class));
-            return true;
-        });
+        TextView setup = footerButton("Settings");
+        setup.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
         footer.addView(setup);
         LinearLayout.LayoutParams corner = new LinearLayout.LayoutParams(-2, -2);
         corner.gravity = Gravity.END;
@@ -188,7 +185,7 @@ public class MainActivity extends Activity {
         button.setDuplicateParentStateEnabled(false);
         button.setPadding(dp(22), dp(10), dp(22), dp(10));
         button.setFocusable(true);
-        button.setBackground(Ui.surface(this, Ui.PEACOCK_LIGHT));
+        button.setBackground(Ui.surface(this, Ui.look.panel));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
         params.setMargins(dp(8), 0, dp(8), 0);
         button.setLayoutParams(params);
@@ -207,7 +204,7 @@ public class MainActivity extends Activity {
         time.setFormat12Hour("h:mm");
         time.setFormat24Hour("h:mm");
         time.setTextSize(40);
-        time.setTextColor(Ui.JASMINE);
+        time.setTextColor(Ui.look.text);
         time.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(time);
         return header;
@@ -288,7 +285,7 @@ public class MainActivity extends Activity {
         tile.setGravity(Gravity.START | Gravity.BOTTOM);
         tile.setPadding(dp(34), dp(28), dp(26), dp(28));
         tile.setFocusable(true);
-        tile.setBackground(new DecoDrawable(this, Ui.PEACOCK_LIGHT, true, picture == null));
+        tile.setBackground(new PanelDrawable(this, Ui.look.panel, true, picture == null));
         tile.setContentDescription(name);
         if (picture != null) {
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, 0, 1);

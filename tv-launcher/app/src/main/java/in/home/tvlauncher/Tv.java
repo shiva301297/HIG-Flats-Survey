@@ -75,7 +75,7 @@ final class Tv {
         String input = settings.getString(Settings.HDMI_INPUT, null);
         String host = settings.getString(Settings.BOX_HOST, null);
         if (input == null || host == null) {
-            toast(activity, "Setup is not finished. Hold OK on the Setup button.");
+            toast(activity, "Open Settings and finish the Airtel box section first.");
             return false;
         }
         if (!showInput(activity, input)) {
