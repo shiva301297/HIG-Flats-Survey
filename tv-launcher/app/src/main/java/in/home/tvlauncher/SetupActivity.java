@@ -25,6 +25,7 @@ import java.util.Map;
 
 /** One-time setup, done by a family member. */
 public class SetupActivity extends Activity {
+    private static final int[] LOADING = {0, 2, 4, 6, 8, 10};
     private static final int[] FIRST_KEYS = {0, BoxRemote.KEY_TV, BoxRemote.KEY_HOME};
     private static final String[] FIRST_KEY_NAMES = {"Nothing", "Live TV", "Home"};
 
@@ -104,6 +105,20 @@ public class SetupActivity extends Activity {
             settings.edit().putString(Settings.LOOK, Look.values()[i].name()).apply();
             build();
         }));
+
+        int seconds = settings.getInt(Settings.LOADING_SECONDS, 4);
+        String[] waits = new String[LOADING.length];
+        int wait = -1;
+        for (int i = 0; i < waits.length; i++) {
+            waits[i] = LOADING[i] + " seconds";
+            if (LOADING[i] == seconds) wait = i;
+        }
+        int chosen = wait;
+        row("Loading screen after the number is typed", seconds + " seconds", () ->
+                Ui.choose(this, "Loading screen after the number is typed", waits, chosen, i -> {
+                    settings.edit().putInt(Settings.LOADING_SECONDS, LOADING[i]).apply();
+                    build();
+                }));
 
         heading("If the wrong channel opens");
         option("Type the number twice", Settings.TYPE_TWICE, true, "On", "Off");

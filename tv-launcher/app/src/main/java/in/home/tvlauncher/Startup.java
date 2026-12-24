@@ -82,7 +82,7 @@ final class Startup {
         return current;
     }
 
-    private static boolean isStarting() {
+    static boolean isStarting() {
         return SystemClock.elapsedRealtime() < until;
     }
 

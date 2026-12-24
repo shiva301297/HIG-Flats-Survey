@@ -3,6 +3,7 @@ package in.home.tvlauncher;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -10,9 +11,11 @@ import android.os.PowerManager;
 import android.util.Log;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextClock;
 import android.widget.TextView;
@@ -28,7 +31,10 @@ public class MainActivity extends Activity {
     private static final String YOUTUBE_TV = "com.google.android.youtube.tv";
 
     private LinearLayout page;
-    private TextView opening;
+    // How long the loading screen waits for a box that does not answer.
+    private static final long LOADING_LIMIT_MS = 45 * 1000;
+    private LinearLayout opening;
+    private TextView openingText;
     /** Set by the home keeper when the TV has just started; numbers each start. */
     static final String EXTRA_START = "start";
     private final Runnable checkKeeper =
@@ -50,9 +56,16 @@ public class MainActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(40), dp(18), dp(40), dp(18));
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
-        opening = new TextView(this);
-        opening.setTextSize(44);
+        opening = new LinearLayout(this);
+        opening.setOrientation(LinearLayout.VERTICAL);
         opening.setGravity(Gravity.CENTER);
+        openingText = new TextView(this);
+        openingText.setTextSize(44);
+        openingText.setGravity(Gravity.CENTER);
+        opening.addView(openingText);
+        LinearLayout.LayoutParams spinner = new LinearLayout.LayoutParams(dp(72), dp(72));
+        spinner.topMargin = dp(36);
+        opening.addView(new ProgressBar(this), spinner);
         opening.setVisibility(View.GONE);
         root.addView(opening, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -68,6 +81,11 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (!intent.hasExtra(EXTRA_START) && busy()) {
+            // Home was pressed while loading.
+            Tv.cancelPending();
+            hideOpening();
+        }
     }
 
     @Override
@@ -90,11 +108,10 @@ public class MainActivity extends Activity {
         if (channel == null || !Settings.channelAtStart(this)) return;
         if (!first) {
             // The normal home screen came up late and covered the picture. The channel is already set.
-            Tv.showInput(this, Settings.of(this).getString(Settings.HDMI_INPUT, ""));
+            if (!busy()) Tv.showAirtel(this);
             return;
         }
-        showOpening(channel.localName, channel.name, 5000);
-        if (!Tv.watchAtStart(this, channel)) hideOpening();
+        play(channel, true);
     }
 
     @Override
@@ -114,14 +131,17 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // This is the home screen, so there is nothing to go back to.
+        // This is the home screen, so there is nothing to go back to except a loading screen.
+        if (busy()) Tv.cancelPending();
         hideOpening();
     }
 
     private void build() {
         Ui.prepare(this);
         opening.setBackground(Ui.background());
-        opening.setTextColor(Ui.look.text);
+        openingText.setTextColor(Ui.look.text);
+        ((ProgressBar) opening.getChildAt(1))
+                .setIndeterminateTintList(ColorStateList.valueOf(Ui.look.selected));
         page.removeAllViews();
         page.addView(header());
         page.addView(new DividerView(this), new LinearLayout.LayoutParams(-1, dp(22)));
@@ -148,8 +168,7 @@ public class MainActivity extends Activity {
             tile.setOnClickListener(v -> {
                 if (busy()) return;
                 Startup.cancel();
-                showOpening(channel.localName, channel.name, 5000);
-                if (!Tv.watch(this, channel)) hideOpening();
+                play(channel, false);
             });
             row.addView(tile, cell());
             if (start == null) start = tile;
@@ -210,11 +229,44 @@ public class MainActivity extends Activity {
         return header;
     }
 
+    /** Keeps the loading screen up while the box changes channel, then shows the box's picture. */
+    private void play(Channel channel, boolean atStart) {
+        if (!Tv.isReady(this)) return;
+        int current = showOpening(channel.localName, channel.name, LOADING_LIMIT_MS,
+                this::showPicture);
+        Tv.tuneThen(this, channel, atStart, () -> {
+            // At start, the normal home screen may have covered the loading screen.
+            boolean covered = atStart && !visible && Startup.isStarting();
+            if (covered || visible && current == attempt) showPicture();
+        });
+    }
+
+    private void showPicture() {
+        // The loading screen stays until the picture covers it, so the buttons do not flash up.
+        attempt++;
+        if (!Tv.showAirtel(this)) {
+            hideOpening();
+            return;
+        }
+        int current = attempt;
+        Tv.MAIN.postDelayed(() -> {
+            if (current == attempt) hideOpening();
+        }, 5000);
+    }
+
+    /** While loading, only Back works, so that a second click cannot press a hidden button. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (busy() && event.getKeyCode() != KeyEvent.KEYCODE_BACK && !event.isSystem()) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
     private void openTirupati() {
         if (busy()) return;
         Startup.cancel();
         Tv.cancelPending();
-        int current = showOpening("திருப்பதி நேரலை", "Tirupati Live", 30000);
+        int current = showOpening("திருப்பதி நேரலை", "Tirupati Live", 30000,
+                this::hideOpening);
         String[] channels = YouTubeLive.tirupati(
                 Settings.of(this).getBoolean(Settings.TIRUPATI_TAMIL, false));
         new Thread(() -> {
@@ -258,12 +310,13 @@ public class MainActivity extends Activity {
         return opening.getVisibility() == View.VISIBLE;
     }
 
-    private int showOpening(String localName, String name, long timeoutMs) {
-        opening.setText(localName + "\n" + name + "\n\nதிறக்கிறது… Opening…");
+    private int showOpening(String localName, String name, long timeoutMs,
+            Runnable onTimeout) {
+        openingText.setText(localName + "\n" + name + "\n\nதிறக்கிறது… Opening…");
         opening.setVisibility(View.VISIBLE);
         int current = ++attempt;
         Tv.MAIN.postDelayed(() -> {
-            if (current == attempt) hideOpening();
+            if (current == attempt) onTimeout.run();
         }, timeoutMs);
         return current;
     }

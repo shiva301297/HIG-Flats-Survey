@@ -35,6 +35,14 @@ final class Tv {
     private static volatile long lastTunedAt;
     private static final AtomicInteger LATEST = new AtomicInteger();
 
+    /** Replaced in tests. */
+    interface Box {
+        void tune(Identity identity, String host, BoxRemote.Entry entry)
+                throws IOException, InterruptedException;
+    }
+
+    static Box box = BoxRemote::tune;
+
     private Tv() {}
 
     static List<TvInputInfo> hdmiInputs(Context context) {
@@ -61,33 +69,41 @@ final class Tv {
         }
     }
 
-    static boolean watch(Activity activity, Channel channel) {
-        return watch(activity, channel, 0);
+    /** Whether the HDMI input and the box have been set up. Says what to do if not. */
+    static boolean isReady(Context context) {
+        SharedPreferences settings = Settings.of(context);
+        if (settings.contains(Settings.HDMI_INPUT) && settings.contains(Settings.BOX_HOST)) {
+            return true;
+        }
+        toast(context, "Open Settings and finish the Airtel box section first.");
+        return false;
     }
 
-    /** Shows a channel when the TV starts, and keeps trying while the box is still starting. */
-    static boolean watchAtStart(Activity activity, Channel channel) {
-        return watch(activity, channel, START_PATIENCE_MS);
-    }
-
-    private static boolean watch(Activity activity, Channel channel, long patienceMs) {
-        SharedPreferences settings = Settings.of(activity);
-        String input = settings.getString(Settings.HDMI_INPUT, null);
-        String host = settings.getString(Settings.BOX_HOST, null);
-        if (input == null || host == null) {
-            toast(activity, "Open Settings and finish the Airtel box section first.");
-            return false;
-        }
-        if (!showInput(activity, input)) {
-            toast(activity, "This TV did not allow switching to HDMI.");
-            return false;
-        }
-        Context app = activity.getApplicationContext();
+    /**
+     * Changes the box's channel while the TV still shows something else.
+     *
+     * @param atStart keeps trying for a while, as the box may still be starting too
+     * @param done runs once the channel has had time to load, or cannot be changed
+     */
+    static void tuneThen(Context context, Channel channel, boolean atStart, Runnable done) {
+        Context app = context.getApplicationContext();
         Settings.rememberChannel(app, channel);
         int request = LATEST.incrementAndGet();
-        long giveUpAt = SystemClock.elapsedRealtime() + patienceMs;
-        BOX.execute(() -> tune(app, channel, request, giveUpAt));
-        return true;
+        long giveUpAt = SystemClock.elapsedRealtime() + (atStart ? START_PATIENCE_MS : 0);
+        BOX.execute(() -> {
+            boolean tuned = tune(app, channel, request, giveUpAt);
+            long loading = Settings.of(app).getInt(Settings.LOADING_SECONDS, 4) * 1000L;
+            MAIN.postDelayed(() -> {
+                if (request == LATEST.get()) done.run();
+            }, tuned ? loading : 0);
+        });
+    }
+
+    static boolean showAirtel(Activity activity) {
+        String input = Settings.of(activity).getString(Settings.HDMI_INPUT, "");
+        if (showInput(activity, input)) return true;
+        toast(activity, "This TV did not allow switching to HDMI.");
+        return false;
     }
 
     /** Drops a channel change that is still waiting for the box. */
@@ -95,19 +111,20 @@ final class Tv {
         LATEST.incrementAndGet();
     }
 
-    private static void tune(Context app, Channel channel, int request, long giveUpAt) {
+    /** Returns whether the number was typed. */
+    private static boolean tune(Context app, Channel channel, int request, long giveUpAt) {
         try {
             while (request == LATEST.get()) {
                 try {
                     tuneOnce(app, channel, request);
                     lastTunedAt = SystemClock.elapsedRealtime();
-                    return;
-                } catch (IOException | GeneralSecurityException e) {
+                    return true;
+                } catch (IOException | GeneralSecurityException | RuntimeException e) {
                     Log.w(TAG, "Channel change failed", e);
                     if (SystemClock.elapsedRealtime() >= giveUpAt) {
                         toast(app, "Airtel box is not answering. Is it switched on?\n"
                                 + "ஏர்டெல் பாக்ஸ் ஆன் செய்யப்பட்டுள்ளதா?");
-                        return;
+                        return false;
                     }
                 }
                 Thread.sleep(3000);
@@ -115,6 +132,7 @@ final class Tv {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        return false;
     }
 
     private static void tuneOnce(Context app, Channel channel, int request)
@@ -132,14 +150,14 @@ final class Tv {
         entry.stillWanted = () -> request == LATEST.get();
         Identity identity = Identity.load(Settings.identityFile(app));
         try {
-            BoxRemote.tune(identity, host, entry);
+            box.tune(identity, host, entry);
         } catch (IOException first) {
             // The router may have given the box a new address.
             Log.w(TAG, "Box not reached at saved address", first);
             String name = settings.getString(Settings.BOX_NAME, "");
             String moved = BoxFinder.find(app, name).get(name);
             if (moved == null || moved.equals(host)) throw first;
-            BoxRemote.tune(identity, moved, entry);
+            box.tune(identity, moved, entry);
             settings.edit().putString(Settings.BOX_HOST, moved).apply();
         }
     }

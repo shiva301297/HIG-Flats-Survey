@@ -22,6 +22,9 @@ over PatchWall. "When the TV turns on" in Settings changes what is shown.
 
 "Original home screen", next to Settings, shows the TV's own home screen. Press Home to return.
 
+The loading screen stays up while the channel number is typed and for 4 more seconds. Settings can make
+that 0 to 10 seconds.
+
 Settings > Theme offers four looks: Art Deco, Kolam, Sunset and Modern.
 
 ## If "Always show" turns itself off
