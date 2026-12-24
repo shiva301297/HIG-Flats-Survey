@@ -40,6 +40,7 @@ public class SetupActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Startup.cancel();
         settings = Settings.of(this);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -89,7 +90,7 @@ public class SetupActivity extends Activity {
         heading("Home button and start-up");
         row("Always show Easy TV", HomeKeeperService.switchOn(this) ? "On" : "Off",
                 () -> open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        option("When the TV turns on", Settings.CHANNEL_AT_START, true, "Last channel", "Easy TV");
+        option("When the TV turns on", Settings.CHANNEL_AT_START, false, "Last channel", "Easy TV");
         row("Always show does not stay on?", "Fix it", this::explainFix);
         row("Start-up report", "Take a photo of this", () -> message(Startup.report(this)));
         row("Allow restricted settings", "If the TV offers it", this::openAppInfo);

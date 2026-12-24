@@ -16,8 +16,8 @@ Tirupati Live plays the current TTD (SVBC) broadcast in YouTube.
 7. **Always show Easy TV**: switch on Easy TV under Accessibility, so that the Home button and
    start-up lead here.
 
-When the TV turns on it then goes to the last channel watched (Sun TV at first). The Home button
-shows the Easy TV buttons. On Xiaomi TVs, which open PatchWall from the Home button, Easy TV opens
+When the TV turns on it then shows the Easy TV buttons, and so does the Home button. It can go to the
+last channel watched instead. On Xiaomi TVs, which open PatchWall from the Home button, Easy TV opens
 over PatchWall. "When the TV turns on" in Setup changes what is shown.
 
 "Original home screen", next to Setup, shows the TV's own home screen. Press Home to return.

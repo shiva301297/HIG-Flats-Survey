@@ -28,9 +28,9 @@ import java.util.Locale;
 final class Startup {
     static final long BOOT_WINDOW_MS = 3 * 60 * 1000;
     // How long the TV's own home screen may take to show up, unasked, after the TV turns on.
-    static final long AFTER_BOOT_MS = 30 * 1000;
+    static final long AFTER_BOOT_MS = 60 * 1000;
     static final long AFTER_WAKE_MS = 20 * 1000;
-    private static final long[] RETRY_MS = {3000, 8000, 15000};
+    private static final long[] RETRY_MS = {3000, 8000, 15000, 25000, 40000, 55000};
     private static final String LOG = "startup_log";
     private static final int LOG_LINES = 14;
 
@@ -48,16 +48,21 @@ final class Startup {
         until = SystemClock.elapsedRealtime() + settleMs;
         HomeKeeperService.endPause(context);
         openLauncher(context);
-        // A TV that is still waking up may ignore the first attempt.
+        // A TV that is still starting may ignore the first attempt, or put its own home screen on top.
         Context app = context.getApplicationContext();
         for (long delay : RETRY_MS) {
             Tv.MAIN.postDelayed(() -> {
-                if (start == current && shown != start && isStarting()) openLauncher(app);
+                if (start == current && isStarting() && !isInPlace(app)) openLauncher(app);
             }, delay);
         }
     }
 
-    /** Someone pressed Home, so they want the buttons and not the start channel. */
+    private static boolean isInPlace(Context context) {
+        // The start channel covers the launcher, so then it is enough that it was shown.
+        return Settings.channelAtStart(context) ? shown == current : MainActivity.isVisible();
+    }
+
+    /** Someone used the remote. From now on, nothing may open by itself. */
     static void cancel() {
         until = 0;
     }

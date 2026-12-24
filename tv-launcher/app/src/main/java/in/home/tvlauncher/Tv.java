@@ -146,6 +146,7 @@ final class Tv {
 
     /** Shows the TV's own home screen. It is named directly, as this app may be the home app. */
     static void showOriginalHome(Activity activity) {
+        Startup.cancel();
         HomeKeeperService.pause(activity);
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

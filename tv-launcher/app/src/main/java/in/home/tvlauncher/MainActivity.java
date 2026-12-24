@@ -33,7 +33,12 @@ public class MainActivity extends Activity {
     static final String EXTRA_START = "start";
     private final Runnable checkKeeper =
             () -> HomeKeeperService.restartIfStuck(getApplicationContext());
-    private boolean visible;
+    private static boolean visible;
+
+    static boolean isVisible() {
+        return visible;
+    }
+
     /** Changes whenever an opening message starts or ends, so that late results are ignored. */
     private int attempt;
 
@@ -141,6 +146,7 @@ public class MainActivity extends Activity {
             View tile = tile(channel.localName, channel.name, null);
             tile.setOnClickListener(v -> {
                 if (busy()) return;
+                Startup.cancel();
                 showOpening(channel.localName, channel.name, 5000);
                 if (!Tv.watch(this, channel)) hideOpening();
             });
@@ -209,6 +215,7 @@ public class MainActivity extends Activity {
 
     private void openTirupati() {
         if (busy()) return;
+        Startup.cancel();
         Tv.cancelPending();
         int current = showOpening("திருப்பதி நேரலை", "Tirupati Live", 30000);
         String[] channels = YouTubeLive.tirupati(

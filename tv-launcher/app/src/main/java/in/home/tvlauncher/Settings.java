@@ -78,7 +78,7 @@ final class Settings {
 
     static boolean channelAtStart(Context context) {
         SharedPreferences settings = of(context);
-        return settings.getBoolean(CHANNEL_AT_START, true)
+        return settings.getBoolean(CHANNEL_AT_START, false)
                 && settings.contains(HDMI_INPUT) && settings.contains(BOX_HOST);
     }
 
