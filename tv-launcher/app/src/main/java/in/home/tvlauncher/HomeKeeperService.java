@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.SystemClock;
 import android.provider.Settings.Secure;
+import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
 import java.util.ArrayList;
@@ -115,9 +116,27 @@ public class HomeKeeperService extends AccessibilityService {
         openLauncher();
     }
 
+    /** Catches Home itself, so that no other home screen flashes up or stays in front. */
+    @Override
+    protected boolean onKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        // Xiaomi remotes may send ALL_APPS for their Home button.
+        if (key != KeyEvent.KEYCODE_HOME && key != KeyEvent.KEYCODE_ALL_APPS) return false;
+        if (isPaused()) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            startingUntil = 0; // Someone asked for the buttons, so do not go back to the channel.
+            openLauncher();
+        }
+        return true;
+    }
+
+    private boolean isPaused() {
+        return System.currentTimeMillis()
+                < Settings.of(this).getLong(Settings.KEEPER_PAUSED_UNTIL, 0);
+    }
+
     private void openLauncher() {
-        long pausedUntil = Settings.of(this).getLong(Settings.KEEPER_PAUSED_UNTIL, 0);
-        if (System.currentTimeMillis() < pausedUntil) return;
+        if (isPaused()) return;
         Intent intent = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (SystemClock.elapsedRealtime() < startingUntil) {

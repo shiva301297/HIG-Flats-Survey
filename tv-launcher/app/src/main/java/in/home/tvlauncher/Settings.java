@@ -20,10 +20,11 @@ final class Settings {
     static final String FIRST_KEY = "first_key";
     static final String PRESS_OK = "press_ok";
     static final String KEEPER_PAUSED_UNTIL = "keeper_paused_until";
+    static final String TYPE_TWICE = "type_twice";
     static final String CHANNEL_AT_START = "channel_at_start";
     private static final String LAST_CHANNEL = "last_channel";
     static final String TIRUPATI_TAMIL = "tirupati_tamil";
-    private static final String CHANNELS = "channels";
+    private static final String CHANNELS = "channels_hd";
 
     private Settings() {}
 
@@ -51,13 +52,11 @@ final class Settings {
                 channels.clear();
             }
         }
-        // Numbers come from public Airtel listings. Check them against the box during setup.
-        channels.add(new Channel("Sun TV", "சன் டிவி", "754"));
-        channels.add(new Channel("KTV", "கே டிவி", "756"));
-        channels.add(new Channel("Zee Tamil", "ஜீ தமிழ்", "751"));
-        // No reliable number found for these; they appear once one is entered.
-        channels.add(new Channel("Star Vijay", "ஸ்டார் விஜய்", ""));
-        channels.add(new Channel("Sun News", "சன் நியூஸ்", ""));
+        // From public Airtel listings, late 2026. HD where there is one; none was found for Vasanth.
+        channels.add(new Channel("Sun TV", "சன் டிவி", "755"));
+        channels.add(new Channel("Vijay TV", "விஜய் டிவி", "759"));
+        channels.add(new Channel("Vasanth TV", "வசந்த் டிவி", "771"));
+        channels.add(new Channel("K TV", "கே டிவி", "757"));
         return channels;
     }
 

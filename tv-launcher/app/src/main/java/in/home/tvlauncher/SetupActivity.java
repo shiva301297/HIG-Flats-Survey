@@ -9,8 +9,7 @@ import android.media.tv.TvInputInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
-import android.view.Gravity;
-import android.widget.Button;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -25,7 +24,7 @@ import java.util.Map;
 /** One-time setup, done by a family member. */
 public class SetupActivity extends Activity {
     private static final int[] FIRST_KEYS = {0, BoxRemote.KEY_TV, BoxRemote.KEY_HOME};
-    private static final String[] FIRST_KEY_NAMES = {"nothing", "the Live TV key", "the Home key"};
+    private static final String[] FIRST_KEY_NAMES = {"Nothing", "Live TV", "Home"};
 
     // Static because the code is read off the box's picture, which takes this screen away.
     private static BoxRemote.Pairing pairing;
@@ -33,6 +32,7 @@ public class SetupActivity extends Activity {
     private static String pairingName;
 
     private LinearLayout list;
+    private int selected = 2; // The first row, after the title and a heading.
     private SharedPreferences settings;
 
     @Override
@@ -41,8 +41,7 @@ public class SetupActivity extends Activity {
         settings = Settings.of(this);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(32 * getResources().getDisplayMetrics().density);
-        list.setPadding(pad, pad, pad, pad);
+        list.setPadding(Ui.dp(this, 120), Ui.dp(this, 28), Ui.dp(this, 120), Ui.dp(this, 28));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
         setContentView(scroll);
@@ -55,78 +54,84 @@ public class SetupActivity extends Activity {
     }
 
     private void build() {
+        // Rebuilding must not lose the place in the list.
+        View focused = list.getFocusedChild();
+        if (focused != null) selected = list.indexOfChild(focused);
         list.removeAllViews();
-        heading("1. Airtel HDMI input");
+        TextView title = Ui.label(this, "Easy TV setup", 30, true);
+        list.addView(title);
+
         String input = settings.getString(Settings.HDMI_INPUT, null);
-        row("Choose input: " + settings.getString(Settings.HDMI_LABEL, "not chosen"),
-                this::chooseInput);
-        if (input != null) row("Test: show this input", () -> showInput(input));
-
-        heading("2. Airtel box on Wi-Fi");
-        row("Find and pair box: " + settings.getString(Settings.BOX_NAME, "not paired"),
-                this::findBoxes);
-        row("Enter the box's IP address instead", this::askAddress);
+        String box = settings.getString(Settings.BOX_NAME, null);
+        heading("Airtel box");
+        row("HDMI input", settings.getString(Settings.HDMI_LABEL, "Not chosen"), this::chooseInput);
+        if (input != null) row("Test the HDMI input", "", () -> showInput(input));
+        row("Pair over Wi-Fi", box == null ? "Not paired" : box, this::findBoxes);
         if (pairing != null) {
-            if (input != null) row("Look at the code on the Airtel picture", () -> showInput(input));
-            row("Type the code", this::askCode);
+            if (input != null) row("See the code on the Airtel picture", "", () -> showInput(input));
+            row("Type the code", "", this::askCode);
         }
+        row("Pair using an IP address", "", this::askAddress);
 
-        heading("3. Channels (OK to change, no number = hidden)");
+        heading("Channels");
         List<Channel> channels = Settings.channels(this);
         for (int i = 0; i < channels.size(); i++) {
             Channel c = channels.get(i);
             int index = i;
-            row(c.name + "  " + (c.number.isEmpty() ? "(hidden)" : c.number),
-                    () -> editChannel(index));
+            row(c.name, c.number.isEmpty() ? "Hidden" : c.number, () -> editChannel(index));
         }
-        row("Add a channel", () -> editChannel(channels.size()));
-        boolean tamil = settings.getBoolean(Settings.TIRUPATI_TAMIL, false);
-        row("Tirupati Live: " + (tamil ? "Tamil (SVBC2)" : "main channel (SVBC)"), () -> {
-            settings.edit().putBoolean(Settings.TIRUPATI_TAMIL, !tamil).apply();
-            build();
-        });
+        row("Add a channel", "", () -> editChannel(channels.size()));
+        option("Tirupati Live", Settings.TIRUPATI_TAMIL, false, "Tamil (SVBC2)", "Main (SVBC)");
 
-        heading("4. If channels do not change");
+        heading("Home button and start-up");
+        row("Always show Easy TV", HomeKeeperService.switchOn(this) ? "On" : "Off",
+                () -> open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        option("When the TV turns on", Settings.CHANNEL_AT_START, true, "Last channel", "Easy TV");
+        row("If Always show turns itself off", "Allow restricted settings", this::openAppInfo);
+
+        heading("If the wrong channel opens");
+        option("Type the number twice", Settings.TYPE_TWICE, true, "On", "Off");
+        option("Press OK after the number", Settings.PRESS_OK, false, "On", "Off");
         int key = 0;
         for (int i = 0; i < FIRST_KEYS.length; i++) {
             if (FIRST_KEYS[i] == settings.getInt(Settings.FIRST_KEY, 0)) key = i;
         }
-        int nextKey = FIRST_KEYS[(key + 1) % FIRST_KEYS.length];
-        row("Before the number, press " + FIRST_KEY_NAMES[key], () -> {
-            settings.edit().putInt(Settings.FIRST_KEY, nextKey).apply();
-            build();
-        });
-        boolean ok = settings.getBoolean(Settings.PRESS_OK, false);
-        row("After the number, press " + (ok ? "OK" : "nothing"), () -> {
-            settings.edit().putBoolean(Settings.PRESS_OK, !ok).apply();
-            build();
-        });
+        int current = key;
+        row("Press before the number", FIRST_KEY_NAMES[key], () ->
+                Ui.choose(this, "Press before the number", FIRST_KEY_NAMES, current, i -> {
+                    settings.edit().putInt(Settings.FIRST_KEY, FIRST_KEYS[i]).apply();
+                    build();
+                }));
 
-        heading("5. Always show Easy TV");
-        boolean atStart = settings.getBoolean(Settings.CHANNEL_AT_START, true);
-        row("When the TV turns on, show " + (atStart ? "the last channel" : "Easy TV"), () -> {
-            settings.edit().putBoolean(Settings.CHANNEL_AT_START, !atStart).apply();
-            build();
-        });
-        row("Always show: " + (HomeKeeperService.switchOn(this)
-                        ? "ON" : "OFF. Open Accessibility settings to switch on Easy TV"),
-                () -> open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        row("If the switch turns itself off: open app info, allow restricted settings", () -> {
-            try {
-                startActivity(new Intent(
-                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", getPackageName(), null)));
-            } catch (ActivityNotFoundException e) {
-                message("This TV does not have that settings page.");
-            }
-        });
-        row("Use the normal home screen for 10 minutes", () -> {
+        heading("TV");
+        row("Use the normal home screen", "10 minutes", () -> {
             settings.edit().putLong(Settings.KEEPER_PAUSED_UNTIL,
                     System.currentTimeMillis() + 10 * 60 * 1000).apply();
             openNormalHome();
         });
-        row("Open TV settings", () -> open(android.provider.Settings.ACTION_SETTINGS));
-        row("Done", this::finish);
+        row("Open TV settings", "", () -> open(android.provider.Settings.ACTION_SETTINGS));
+        row("Finish setup", "", this::finish);
+
+        View target = list.getChildAt(Math.min(selected, list.getChildCount() - 1));
+        target.post(target::requestFocus);
+    }
+
+    private void option(String title, String key, boolean normal, String on, String off) {
+        boolean value = settings.getBoolean(key, normal);
+        row(title, value ? on : off, () ->
+                Ui.choose(this, title, new String[] {on, off}, value ? 0 : 1, i -> {
+                    settings.edit().putBoolean(key, i == 0).apply();
+                    build();
+                }));
+    }
+
+    private void openAppInfo() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } catch (ActivityNotFoundException e) {
+            message("This TV does not have that settings page.");
+        }
     }
 
     private void openNormalHome() {
@@ -144,22 +149,13 @@ public class SetupActivity extends Activity {
     }
 
     private void heading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextSize(20);
-        view.setTextColor(0xFFFFD54F);
-        view.setPadding(0, 24, 0, 8);
+        TextView view = Ui.label(this, text, 20, true);
+        view.setPadding(0, Ui.dp(this, 22), 0, Ui.dp(this, 6));
         list.addView(view);
     }
 
-    private void row(String text, Runnable action) {
-        Button button = new Button(this);
-        button.setText(text);
-        button.setAllCaps(false);
-        button.setTextSize(18);
-        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        button.setOnClickListener(v -> action.run());
-        list.addView(button);
+    private void row(String title, String value, Runnable action) {
+        list.addView(Ui.row(this, title, value, action));
     }
 
     private void open(String action) {
@@ -181,15 +177,17 @@ public class SetupActivity extends Activity {
             return;
         }
         String[] names = new String[inputs.size()];
+        String saved = settings.getString(Settings.HDMI_INPUT, null);
+        int current = -1;
         for (int i = 0; i < names.length; i++) {
+            if (inputs.get(i).getId().equals(saved)) current = i;
             names[i] = String.valueOf(inputs.get(i).loadLabel(this));
         }
-        new AlertDialog.Builder(this).setTitle("Which input is the Airtel box?")
-                .setItems(names, (d, i) -> {
-                    settings.edit().putString(Settings.HDMI_INPUT, inputs.get(i).getId())
-                            .putString(Settings.HDMI_LABEL, names[i]).apply();
-                    build();
-                }).show();
+        Ui.choose(this, "Which input is the Airtel box?", names, current, i -> {
+            settings.edit().putString(Settings.HDMI_INPUT, inputs.get(i).getId())
+                    .putString(Settings.HDMI_LABEL, names[i]).apply();
+            build();
+        });
     }
 
     private void findBoxes() {
@@ -215,20 +213,18 @@ public class SetupActivity extends Activity {
             return;
         }
         List<String> names = new ArrayList<>(boxes.keySet());
-        new AlertDialog.Builder(this).setTitle("Which one is the Airtel box?")
-                .setItems(names.toArray(new String[0]),
-                        (d, i) -> startPairing(names.get(i), boxes.get(names.get(i))))
-                .show();
+        Ui.choose(this, "Which one is the Airtel box?", names.toArray(new String[0]), -1,
+                i -> startPairing(names.get(i), boxes.get(names.get(i))));
     }
 
     private void askAddress() {
-        EditText address = field("IP address, for example 192.168.1.20", "",
-                InputType.TYPE_CLASS_PHONE);
-        new AlertDialog.Builder(this).setTitle("Airtel box address").setView(address)
+        EditText address = Ui.field(this, "", InputType.TYPE_CLASS_PHONE);
+        Ui.show(new AlertDialog.Builder(this).setTitle("Airtel box address")
+                .setView(Ui.form(this, "IP address, for example 192.168.1.20", address))
                 .setPositiveButton("Pair", (d, w) -> {
                     String host = address.getText().toString().trim();
                     if (!host.isEmpty()) startPairing(host, host);
-                }).show();
+                }));
     }
 
     private void startPairing(String name, String host) {
@@ -262,12 +258,11 @@ public class SetupActivity extends Activity {
     }
 
     private void askCode() {
-        EditText code = field("Code on the Airtel picture", "",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        EditText code = Ui.field(this, "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                         | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        new AlertDialog.Builder(this).setTitle("Pairing code").setView(code)
-                .setPositiveButton("Pair", (d, w) -> finishPairing(code.getText().toString()))
-                .show();
+        Ui.show(new AlertDialog.Builder(this).setTitle("Pairing code")
+                .setView(Ui.form(this, "6-character code on the Airtel picture", code))
+                .setPositiveButton("Pair", (d, w) -> finishPairing(code.getText().toString())));
     }
 
     private void finishPairing(String code) {
@@ -310,15 +305,12 @@ public class SetupActivity extends Activity {
         List<Channel> channels = Settings.channels(this);
         boolean isNew = index >= channels.size();
         Channel channel = isNew ? new Channel("", "", "") : channels.get(index);
-        EditText name = field("Name", channel.name, InputType.TYPE_CLASS_TEXT);
-        EditText number = field("Channel number on the Airtel box", channel.number,
-                InputType.TYPE_CLASS_NUMBER);
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.addView(name);
-        form.addView(number);
+        EditText name = Ui.field(this, channel.name, InputType.TYPE_CLASS_TEXT);
+        EditText number = Ui.field(this, channel.number, InputType.TYPE_CLASS_NUMBER);
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
-                .setTitle(isNew ? "Add a channel" : channel.name).setView(form)
+                .setTitle(isNew ? "Add a channel" : channel.name)
+                .setView(Ui.form(this, "Name", name,
+                        "Channel number on the Airtel box (leave empty to hide)", number))
                 .setPositiveButton("Save", (d, w) -> {
                     String newName = name.getText().toString().trim();
                     if (newName.isEmpty()) return;
@@ -336,18 +328,10 @@ public class SetupActivity extends Activity {
                 build();
             });
         }
-        dialog.show();
-    }
-
-    private EditText field(String hint, String value, int type) {
-        EditText field = new EditText(this);
-        field.setHint(hint);
-        field.setInputType(type);
-        field.setText(value);
-        return field;
+        Ui.show(dialog);
     }
 
     private AlertDialog message(String text) {
-        return new AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK", null).show();
+        return Ui.show(new AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK", null));
     }
 }

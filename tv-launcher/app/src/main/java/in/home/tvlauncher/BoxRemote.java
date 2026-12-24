@@ -8,6 +8,7 @@ import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 import javax.net.ssl.SSLSocket;
 
@@ -21,6 +22,8 @@ final class BoxRemote {
     static final int KEY_OK = 23;
     static final int KEY_POWER = 26;
     static final int KEY_TV = 170;
+    private static final int KEY_SHIFT = 59;
+    private static final int KEY_WAKEUP = 224;
 
     private static final int REMOTE_PORT = 6466;
     private static final int PAIRING_PORT = 6467;
@@ -109,36 +112,58 @@ final class BoxRemote {
         }
     }
 
-    /**
-     * Wakes the box if it is asleep, then types a channel number.
-     *
-     * @param firstKey pressed before the number to leave whatever app is open, or 0 for none
-     */
-    static void tune(Identity identity, String host, String number, int firstKey, boolean pressOk)
-            throws IOException, InterruptedException {
-        tune(identity, host, REMOTE_PORT, number, firstKey, pressOk);
+    /** How to enter a channel number. */
+    static final class Entry {
+        String number;
+        /** Pressed before the number to leave whatever app is open, or 0 for none. */
+        int firstKey;
+        boolean pressOk;
+        /** Types the number again, in case the box's idle screen swallowed the first digit. */
+        boolean twice;
+        /** Asked before typing again. */
+        BooleanSupplier stillWanted = () -> true;
     }
 
-    static void tune(Identity identity, String host, int port, String number, int firstKey,
-            boolean pressOk) throws IOException, InterruptedException {
+    /** Wakes the box if it is asleep, clears its idle screen, then types a channel number. */
+    static void tune(Identity identity, String host, Entry entry)
+            throws IOException, InterruptedException {
+        tune(identity, host, REMOTE_PORT, entry);
+    }
+
+    static void tune(Identity identity, String host, int port, Entry entry)
+            throws IOException, InterruptedException {
         try (Session session = new Session(identity, host, port)) {
             if (!session.awake) {
                 session.press(KEY_POWER);
                 session.idle(6000);
             }
-            if (firstKey != 0) {
-                session.press(firstKey);
+            // The first key only closes an idle screen, so send two that do nothing in live TV.
+            session.press(KEY_WAKEUP);
+            session.idle(200);
+            session.press(KEY_SHIFT);
+            session.idle(1200);
+            if (entry.firstKey != 0) {
+                session.press(entry.firstKey);
                 session.idle(3000);
             }
-            for (char digit : number.toCharArray()) {
-                session.press(KEY_0 + (digit - '0'));
-                session.idle(250);
-            }
-            if (pressOk) {
-                session.idle(300);
-                session.press(KEY_OK);
+            type(session, entry);
+            if (entry.twice) {
+                session.idle(4000); // Longer than the box waits for another digit.
+                if (entry.stillWanted.getAsBoolean()) type(session, entry);
             }
             session.idle(500); // Let the last key arrive before hanging up.
+        }
+    }
+
+    private static void type(Session session, Entry entry)
+            throws IOException, InterruptedException {
+        for (char digit : entry.number.toCharArray()) {
+            session.press(KEY_0 + (digit - '0'));
+            session.idle(250);
+        }
+        if (entry.pressOk) {
+            session.idle(300);
+            session.press(KEY_OK);
         }
     }
 

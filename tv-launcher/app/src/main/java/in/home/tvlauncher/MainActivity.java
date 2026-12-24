@@ -3,28 +3,30 @@ package in.home.tvlauncher;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextClock;
 import android.widget.TextView;
 
 import java.io.IOException;
-import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 /** The home screen: one big button per channel, and one for Tirupati live. */
 public class MainActivity extends Activity {
-    private static final int COLUMNS = 3;
+    private static final int COLUMNS = 2;
+    /** One colour per channel, so that each can be told apart without reading. */
+    private static final int[] COLORS = {0xFFB8461A, 0xFF3C419E, 0xFF2E7238, 0xFF86275F};
     private static final String YOUTUBE_TV = "com.google.android.youtube.tv";
 
     private LinearLayout page;
@@ -43,14 +45,11 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(40), dp(24), dp(40), dp(20));
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(page);
-        root.addView(scroll);
+        page.setPadding(dp(40), dp(24), dp(40), dp(16));
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         opening = new TextView(this);
-        opening.setBackgroundColor(Color.BLACK);
-        opening.setTextColor(Color.WHITE);
+        opening.setBackgroundColor(Ui.PEACOCK);
+        opening.setTextColor(Ui.JASMINE);
         opening.setTextSize(44);
         opening.setGravity(Gravity.CENTER);
         opening.setVisibility(View.GONE);
@@ -118,49 +117,81 @@ public class MainActivity extends Activity {
 
     private void build() {
         page.removeAllViews();
+        page.addView(header());
+
+        LinearLayout columns = new LinearLayout(this);
+        page.addView(columns, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(grid);
+        columns.addView(scroll, new LinearLayout.LayoutParams(0, -1, 2));
+
+        View start = null;
         LinearLayout row = null;
         int count = 0;
-        View first = null;
-        List<Channel> channels = Settings.channels(this);
-        for (Channel channel : channels) {
+        for (Channel channel : Settings.channels(this)) {
             if (channel.number.isEmpty()) continue;
-            if (count % COLUMNS == 0) row = addRow(130);
-            View tile = tile(channel.localName, channel.name, 0xFF1D4E89);
+            if (count % COLUMNS == 0) {
+                row = new LinearLayout(this);
+                grid.addView(row, new LinearLayout.LayoutParams(-1, dp(178)));
+            }
+            View tile = tile(channel.localName, channel.name, COLORS[count % COLORS.length], null);
             tile.setOnClickListener(v -> {
                 if (busy()) return;
                 showOpening(channel.localName, channel.name, 5000);
                 if (!Tv.watch(this, channel)) hideOpening();
             });
-            row.addView(tile, cell(1));
-            if (first == null) first = tile;
+            row.addView(tile, cell());
+            if (start == null) start = tile;
             count++;
         }
-        // Keep the last row's buttons the same size as the others.
-        if (count % COLUMNS != 0) row.addView(new View(this), cell(COLUMNS - count % COLUMNS));
+        if (count % COLUMNS != 0) row.addView(new View(this), cell());
 
-        View tirupati = tile("திருப்பதி நேரலை", "Tirupati Live", 0xFF9A3412);
+        View tirupati = tile("திருப்பதி", "Tirupati Live", Ui.KUMKUM, new TempleView(this));
         tirupati.setOnClickListener(v -> openTirupati());
-        addRow(130).addView(tirupati, cell(1));
+        LinearLayout side = new LinearLayout(this);
+        side.addView(tirupati, cell());
+        LinearLayout.LayoutParams sideSize = new LinearLayout.LayoutParams(0, dp(356), 1);
+        columns.addView(side, sideSize);
 
-        LinearLayout footer = new LinearLayout(this);
-        footer.setGravity(Gravity.END | Gravity.BOTTOM);
-        TextView setup = new TextView(this);
-        setup.setText("Setup (hold OK)");
-        setup.setTextSize(14);
-        setup.setTextColor(0xFFB0B0B0);
-        setup.setPadding(dp(14), dp(6), dp(14), dp(6));
+        TextView setup = Ui.label(this, "Setup: hold OK", 15, false);
+        setup.setDuplicateParentStateEnabled(false);
+        setup.setPadding(dp(16), dp(6), dp(16), dp(6));
         setup.setFocusable(true);
-        setup.setBackground(tileBackground(0xFF222222));
+        setup.setBackground(Ui.surface(this, Ui.PEACOCK, 8));
         // A long press keeps the settings out of the way of accidental clicks.
         setup.setOnLongClickListener(v -> {
             startActivity(new Intent(this, SetupActivity.class));
             return true;
         });
-        footer.addView(setup);
-        page.addView(footer, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout.LayoutParams corner = new LinearLayout.LayoutParams(-2, -2);
+        corner.gravity = Gravity.END;
+        corner.setMarginEnd(dp(8));
+        page.addView(setup, corner);
+
         // Before the window is attached Android assumes a touch screen and ignores focus requests.
-        View start = first != null ? first : tirupati;
-        start.post(start::requestFocus);
+        View first = start != null ? start : tirupati;
+        first.post(first::requestFocus);
+    }
+
+    private View header() {
+        Locale tamil = new Locale("ta", "IN");
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(8), 0, dp(8), dp(8));
+        String date = new SimpleDateFormat("EEEE, d MMMM", tamil).format(new Date());
+        TextView dayText = Ui.label(this, date, 26, false);
+        header.addView(dayText, new LinearLayout.LayoutParams(0, -2, 1));
+        TextClock time = new TextClock(this);
+        time.setFormat12Hour("h:mm");
+        time.setFormat24Hour("h:mm");
+        time.setTextSize(40);
+        time.setTextColor(Ui.JASMINE);
+        time.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(time);
+        return header;
     }
 
     private void openTirupati() {
@@ -191,7 +222,9 @@ public class MainActivity extends Activity {
     }
 
     private void openYouTube(String link) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
+        // In its own task, so that Home always leads back to the buttons and not to YouTube.
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(new Intent(intent).setPackage(YOUTUBE_TV));
         } catch (ActivityNotFoundException noTvApp) {
@@ -223,61 +256,42 @@ public class MainActivity extends Activity {
         opening.setVisibility(View.GONE);
     }
 
-    private LinearLayout addRow(int height) {
-        LinearLayout row = new LinearLayout(this);
-        page.addView(row, new LinearLayout.LayoutParams(-1, dp(height)));
-        return row;
-    }
-
-    private LinearLayout.LayoutParams cell(int weight) {
-        // Margins count towards a cell's width, so a spanning cell lines up with those above it.
-        LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight);
+    private LinearLayout.LayoutParams cell() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
         params.setMargins(dp(8), dp(8), dp(8), dp(8));
         return params;
     }
 
-    private View tile(String localName, String name, int color) {
+    private View tile(String localName, String name, int color, View picture) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
+        tile.setGravity(Gravity.START | Gravity.BOTTOM);
+        tile.setPadding(dp(20), dp(18), dp(20), dp(14));
         tile.setFocusable(true);
-        tile.setBackground(tileBackground(color));
+        tile.setBackground(Ui.surface(this, color, 10));
         tile.setContentDescription(name);
-        if (!localName.isEmpty()) tile.addView(label(localName, 32));
-        tile.addView(label(name, localName.isEmpty() ? 32 : 22));
+        if (picture != null) {
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, 0, 1);
+            size.bottomMargin = dp(10);
+            tile.addView(picture, size);
+        }
+        boolean hasLocal = !localName.isEmpty();
+        if (hasLocal) tile.addView(tileLabel(localName, 36, true));
+        tile.addView(tileLabel(name, hasLocal ? 22 : 34, !hasLocal));
         tile.setOnFocusChangeListener((v, focused) ->
-                v.animate().scaleX(focused ? 1.05f : 1).scaleY(focused ? 1.05f : 1)
+                v.animate().scaleX(focused ? 1.03f : 1).scaleY(focused ? 1.03f : 1)
                         .setDuration(120));
         return tile;
     }
 
-    private TextView label(String text, int size) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextSize(size);
-        view.setTextColor(Color.WHITE);
-        view.setTypeface(Typeface.DEFAULT_BOLD);
-        view.setGravity(Gravity.CENTER);
-        view.setSingleLine();
-        return view;
+    private TextView tileLabel(String text, int size, boolean bold) {
+        TextView label = Ui.label(this, text, size, bold);
+        label.setMaxLines(2);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        return label;
     }
 
-    private StateListDrawable tileBackground(int color) {
-        GradientDrawable focused = new GradientDrawable();
-        focused.setColor(color);
-        focused.setCornerRadius(dp(14));
-        focused.setStroke(dp(6), 0xFFFFD54F);
-        GradientDrawable normal = new GradientDrawable();
-        normal.setColor(color);
-        normal.setCornerRadius(dp(14));
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[] {android.R.attr.state_focused}, focused);
-        states.addState(new int[0], normal);
-        return states;
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    private int dp(float value) {
+        return Ui.dp(this, value);
     }
 }

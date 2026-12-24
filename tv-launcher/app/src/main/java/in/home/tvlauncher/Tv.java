@@ -31,6 +31,8 @@ final class Tv {
 
     // After a power cut, the box and the Wi-Fi need a few minutes to come back.
     private static final long START_PATIENCE_MS = 3 * 60 * 1000;
+    private static final long IDLE_SCREEN_MS = 2 * 60 * 1000;
+    private static volatile long lastTunedAt;
     private static final AtomicInteger LATEST = new AtomicInteger();
 
     private Tv() {}
@@ -48,8 +50,10 @@ final class Tv {
 
     static boolean showInput(Activity activity, String inputId) {
         try {
+            // In its own task, so that Home always leads back to the buttons and not to the picture.
             activity.startActivity(new Intent(Intent.ACTION_VIEW,
-                    TvContract.buildChannelUriForPassthroughInput(inputId)));
+                    TvContract.buildChannelUriForPassthroughInput(inputId))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
             Log.w(TAG, "Cannot switch input", e);
@@ -95,7 +99,8 @@ final class Tv {
         try {
             while (request == LATEST.get()) {
                 try {
-                    tuneOnce(app, channel);
+                    tuneOnce(app, channel, request);
+                    lastTunedAt = SystemClock.elapsedRealtime();
                     return;
                 } catch (IOException | GeneralSecurityException e) {
                     Log.w(TAG, "Channel change failed", e);
@@ -112,22 +117,29 @@ final class Tv {
         }
     }
 
-    private static void tuneOnce(Context app, Channel channel)
+    private static void tuneOnce(Context app, Channel channel, int request)
             throws IOException, GeneralSecurityException, InterruptedException {
         SharedPreferences settings = Settings.of(app);
         String host = settings.getString(Settings.BOX_HOST, "");
-        int firstKey = settings.getInt(Settings.FIRST_KEY, 0);
-        boolean pressOk = settings.getBoolean(Settings.PRESS_OK, false);
+        BoxRemote.Entry entry = new BoxRemote.Entry();
+        entry.number = channel.number;
+        entry.firstKey = settings.getInt(Settings.FIRST_KEY, 0);
+        entry.pressOk = settings.getBoolean(Settings.PRESS_OK, false);
+        // Straight after another channel change, the idle screen cannot be showing.
+        boolean recent = lastTunedAt != 0
+                && SystemClock.elapsedRealtime() - lastTunedAt < IDLE_SCREEN_MS;
+        entry.twice = settings.getBoolean(Settings.TYPE_TWICE, true) && !recent;
+        entry.stillWanted = () -> request == LATEST.get();
         Identity identity = Identity.load(Settings.identityFile(app));
         try {
-            BoxRemote.tune(identity, host, channel.number, firstKey, pressOk);
+            BoxRemote.tune(identity, host, entry);
         } catch (IOException first) {
             // The router may have given the box a new address.
             Log.w(TAG, "Box not reached at saved address", first);
             String name = settings.getString(Settings.BOX_NAME, "");
             String moved = BoxFinder.find(app, name).get(name);
             if (moved == null || moved.equals(host)) throw first;
-            BoxRemote.tune(identity, moved, channel.number, firstKey, pressOk);
+            BoxRemote.tune(identity, moved, entry);
             settings.edit().putString(Settings.BOX_HOST, moved).apply();
         }
     }

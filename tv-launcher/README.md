@@ -18,12 +18,12 @@ Tirupati Live plays the current TTD (SVBC) broadcast in YouTube.
 
 When the TV turns on it then goes to the last channel watched (Sun TV at first). The Home button
 shows the Easy TV buttons. On Xiaomi TVs, which open PatchWall from the Home button, Easy TV opens
-over PatchWall. Section 5 of Setup can change what is shown when the TV turns on.
+over PatchWall. "When the TV turns on" in Setup changes what is shown.
 
 ## If "Always show" turns itself off
 
 Android 13 and later block this switch for apps installed from a file, and some TVs clear it. First
-try Setup, section 5, "open app info", and look for "Allow restricted settings". Many TVs do not
+try Setup, "If Always show turns itself off", and look for "Allow restricted settings". Many TVs do not
 offer it. The lasting fix is done once from a computer with ADB:
 
 1. On the TV, open Settings > System > About and press OK on the build number seven times. Then switch
@@ -40,10 +40,14 @@ Easy TV then switches "Always show" on by itself whenever it opens and when the 
 
     adb shell pm revoke in.home.tvlauncher android.permission.WRITE_SECURE_SETTINGS
 
-## If channels do not change
+## If the wrong channel opens
 
-The box must be showing live TV to accept a channel number. In Setup, try "Before the number, press
-the Live TV key", and "After the number, press OK".
+The box's idle screen can swallow the first digit. Easy TV clears that screen first, then types the
+number twice, unless it changed the channel in the last two minutes. In Setup, "If the wrong channel
+opens" can turn the second time off, press OK after the number, or press Live TV before it.
+
+Channel numbers come from public listings: Sun TV HD 755, Vijay HD 759, K TV HD 757 and Vasanth TV 771
+(no HD version found).
 
 ## Build
 

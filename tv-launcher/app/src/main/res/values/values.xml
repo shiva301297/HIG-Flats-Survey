@@ -3,10 +3,10 @@
     <string name="app_name">Easy TV</string>
     <string name="setup">Easy TV setup</string>
     <string name="keeper_label">Easy TV: always show my home screen</string>
-    <string name="keeper_description">Opens Easy TV whenever the TV shows its normal home screen. It only sees which app is open. It does not read the screen.</string>
+    <string name="keeper_description">Opens Easy TV whenever the TV shows its normal home screen. It sees which app is open and when the Home button is pressed. It does not read the screen or keep anything.</string>
     <style name="Launcher" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">#0B3B3C</item>
         <item name="android:windowFullscreen">true</item>
-        <item name="android:colorAccent">#FFD54F</item>
+        <item name="android:colorAccent">#FFC22E</item>
     </style>
 </resources>
