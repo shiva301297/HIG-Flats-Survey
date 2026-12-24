@@ -1,0 +1,74 @@
+package in.home.tvlauncher;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Everything chosen on the setup screen. */
+final class Settings {
+    static final String HDMI_INPUT = "hdmi_input";
+    static final String HDMI_LABEL = "hdmi_label";
+    static final String BOX_HOST = "box_host";
+    static final String BOX_NAME = "box_name";
+    static final String FIRST_KEY = "first_key";
+    static final String PRESS_OK = "press_ok";
+    static final String KEEPER_PAUSED_UNTIL = "keeper_paused_until";
+    static final String TIRUPATI_TAMIL = "tirupati_tamil";
+    private static final String CHANNELS = "channels";
+
+    private Settings() {}
+
+    static SharedPreferences of(Context context) {
+        return context.getSharedPreferences("launcher", Context.MODE_PRIVATE);
+    }
+
+    static File identityFile(Context context) {
+        return new File(context.getFilesDir(), "remote.p12");
+    }
+
+    static List<Channel> channels(Context context) {
+        List<Channel> channels = new ArrayList<>();
+        String saved = of(context).getString(CHANNELS, null);
+        if (saved != null) {
+            try {
+                JSONArray array = new JSONArray(saved);
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject o = array.getJSONObject(i);
+                    channels.add(new Channel(
+                            o.getString("name"), o.getString("local"), o.getString("number")));
+                }
+                return channels;
+            } catch (JSONException e) {
+                channels.clear();
+            }
+        }
+        // Numbers come from public Airtel listings. Check them against the box during setup.
+        channels.add(new Channel("Sun TV", "சன் டிவி", "754"));
+        channels.add(new Channel("KTV", "கே டிவி", "756"));
+        channels.add(new Channel("Zee Tamil", "ஜீ தமிழ்", "751"));
+        // No reliable number found for these; they appear once one is entered.
+        channels.add(new Channel("Star Vijay", "ஸ்டார் விஜய்", ""));
+        channels.add(new Channel("Sun News", "சன் நியூஸ்", ""));
+        return channels;
+    }
+
+    static void saveChannels(Context context, List<Channel> channels) {
+        JSONArray array = new JSONArray();
+        try {
+            for (Channel c : channels) {
+                array.put(new JSONObject()
+                        .put("name", c.name).put("local", c.localName).put("number", c.number));
+            }
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        of(context).edit().putString(CHANNELS, array.toString()).apply();
+    }
+}
