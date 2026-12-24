@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -31,6 +32,7 @@ public class MainActivity extends Activity {
     /** Set by the home keeper when the TV has just started; numbers each start. */
     static final String EXTRA_START = "start";
     private static int lastStart;
+    private static long lastStartAt;
     private boolean visible;
     /** Changes whenever an opening message starts or ends, so that late results are ignored. */
     private int attempt;
@@ -54,7 +56,13 @@ public class MainActivity extends Activity {
         opening.setVisibility(View.GONE);
         root.addView(opening, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
-        if (state != null) getIntent().removeExtra(EXTRA_START);
+        if (state != null) {
+            getIntent().removeExtra(EXTRA_START);
+        } else if (getIntent().hasCategory(Intent.CATEGORY_HOME) && lastStart == 0
+                && SystemClock.elapsedRealtime() < HomeKeeperService.BOOT_WINDOW_MS) {
+            // Chosen as the TV's home app, so Android itself opened this at start-up.
+            getIntent().putExtra(EXTRA_START, 1);
+        }
     }
 
     @Override
@@ -66,6 +74,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        HomeKeeperService.switchOn(this);
         int start = getIntent().getIntExtra(EXTRA_START, 0);
         getIntent().removeExtra(EXTRA_START);
         if (start != 0) showStartChannel(start);
@@ -74,12 +83,14 @@ public class MainActivity extends Activity {
     private void showStartChannel(int start) {
         Channel channel = Settings.startChannel(this);
         if (channel == null || !Settings.channelAtStart(this)) return;
-        if (start == lastStart) {
-            // The normal home screen came up late and covered the picture. The channel is already set.
+        long now = SystemClock.elapsedRealtime();
+        if (start == lastStart || lastStartAt != 0 && now - lastStartAt < 20000) {
+            // Two parts of the start-up led here, so the channel is already being set.
             Tv.showInput(this, Settings.of(this).getString(Settings.HDMI_INPUT, ""));
             return;
         }
         lastStart = start;
+        lastStartAt = now;
         showOpening(channel.localName, channel.name, 5000);
         if (!Tv.watchAtStart(this, channel)) hideOpening();
     }

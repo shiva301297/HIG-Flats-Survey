@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.tv.TvInputInfo;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -107,15 +108,39 @@ public class SetupActivity extends Activity {
             settings.edit().putBoolean(Settings.CHANNEL_AT_START, !atStart).apply();
             build();
         });
-        row("Open Accessibility settings and switch on Easy TV",
+        row("Always show: " + (HomeKeeperService.switchOn(this)
+                        ? "ON" : "OFF. Open Accessibility settings to switch on Easy TV"),
                 () -> open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        row("If the switch turns itself off: open app info, allow restricted settings", () -> {
+            try {
+                startActivity(new Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+            } catch (ActivityNotFoundException e) {
+                message("This TV does not have that settings page.");
+            }
+        });
         row("Use the normal home screen for 10 minutes", () -> {
             settings.edit().putLong(Settings.KEEPER_PAUSED_UNTIL,
                     System.currentTimeMillis() + 10 * 60 * 1000).apply();
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+            openNormalHome();
         });
         row("Open TV settings", () -> open(android.provider.Settings.ACTION_SETTINGS));
         row("Done", this::finish);
+    }
+
+    private void openNormalHome() {
+        // Named directly, because this app may itself be the home app.
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        for (String app : HomeKeeperService.STOCK_HOMES) {
+            try {
+                startActivity(new Intent(home).setPackage(app));
+                return;
+            } catch (ActivityNotFoundException e) {
+                // Try the next one.
+            }
+        }
+        message("The normal home screen was not found. Use \"Open TV settings\" instead.");
     }
 
     private void heading(String text) {

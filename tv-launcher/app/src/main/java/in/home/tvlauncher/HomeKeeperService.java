@@ -2,12 +2,16 @@ package in.home.tvlauncher;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.SystemClock;
+import android.provider.Settings.Secure;
 import android.view.accessibility.AccessibilityEvent;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -17,12 +21,12 @@ import java.util.List;
  * the last channel.
  */
 public class HomeKeeperService extends AccessibilityService {
-    private static final List<String> STOCK_HOMES = Arrays.asList(
+    static final List<String> STOCK_HOMES = Arrays.asList(
             "com.mitv.tvhome.atv", // Xiaomi PatchWall, where the Home button leads on Xiaomi TVs
             "com.google.android.apps.tv.launcherx",
             "com.google.android.tvlauncher",
             "com.google.android.leanbacklauncher");
-    private static final long BOOT_WINDOW_MS = 3 * 60 * 1000;
+    static final long BOOT_WINDOW_MS = 3 * 60 * 1000;
     // How long the TV's own home screen may take to show up, unasked, after the TV turns on.
     private static final long AFTER_BOOT_MS = 30 * 1000;
     private static final long AFTER_WAKE_MS = 8 * 1000;
@@ -34,6 +38,46 @@ public class HomeKeeperService extends AccessibilityService {
             if (Settings.channelAtStart(context)) tvStarted(AFTER_WAKE_MS);
         }
     };
+
+    static boolean isOn(Context context) {
+        return enabledServices(context).contains(new ComponentName(context, HomeKeeperService.class));
+    }
+
+    /**
+     * Some TVs switch accessibility services off by themselves. This switches ours back on, which
+     * needs a permission that is granted once over ADB (see README). Returns whether it is on.
+     */
+    static boolean switchOn(Context context) {
+        if (isOn(context)) return true;
+        List<ComponentName> services = enabledServices(context);
+        services.add(new ComponentName(context, HomeKeeperService.class));
+        StringBuilder list = new StringBuilder();
+        for (ComponentName service : services) {
+            if (list.length() > 0) list.append(':');
+            list.append(service.flattenToString());
+        }
+        ContentResolver resolver = context.getContentResolver();
+        try {
+            Secure.putString(resolver, Secure.ENABLED_ACCESSIBILITY_SERVICES, list.toString());
+            Secure.putInt(resolver, Secure.ACCESSIBILITY_ENABLED, 1);
+            return true;
+        } catch (SecurityException notGranted) {
+            return false;
+        }
+    }
+
+    private static List<ComponentName> enabledServices(Context context) {
+        List<ComponentName> services = new ArrayList<>();
+        String list = Secure.getString(
+                context.getContentResolver(), Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (list == null) return services;
+        for (String name : list.split(":")) {
+            ComponentName service = ComponentName.unflattenFromString(name);
+            if (service != null) services.add(service);
+        }
+        return services;
+    }
+
     private int start;
     private long startingUntil;
 

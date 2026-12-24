@@ -20,13 +20,25 @@ When the TV turns on it then goes to the last channel watched (Sun TV at first).
 shows the Easy TV buttons. On Xiaomi TVs, which open PatchWall from the Home button, Easy TV opens
 over PatchWall. Section 5 of Setup can change what is shown when the TV turns on.
 
-If the switch in step 7 is greyed out, allow restricted settings for Easy TV in the TV's app
-settings, or run:
+## If "Always show" turns itself off
 
-    adb shell settings put secure enabled_accessibility_services in.home.tvlauncher/in.home.tvlauncher.HomeKeeperService
-    adb shell settings put secure accessibility_enabled 1
+Android 13 and later block this switch for apps installed from a file, and some TVs clear it. First
+try Setup, section 5, "open app info", and look for "Allow restricted settings". Many TVs do not
+offer it. The lasting fix is done once from a computer with ADB:
 
-The first command replaces any other accessibility service that is switched on.
+1. On the TV, open Settings > System > About and press OK on the build number seven times. Then switch
+   on USB debugging (and wireless debugging if shown) in Developer options.
+2. On the computer, connect and accept the question on the TV: `adb connect TV_ADDRESS:5555`
+3. Run:
+
+       adb shell appops set in.home.tvlauncher ACCESS_RESTRICTED_SETTINGS allow
+       adb shell pm grant in.home.tvlauncher android.permission.WRITE_SECURE_SETTINGS
+       adb shell cmd package set-home-activity in.home.tvlauncher/.MainActivity
+       adb shell am start -n in.home.tvlauncher/.MainActivity
+
+Easy TV then switches "Always show" on by itself whenever it opens and when the TV starts. To undo:
+
+    adb shell pm revoke in.home.tvlauncher android.permission.WRITE_SECURE_SETTINGS
 
 ## If channels do not change
 
