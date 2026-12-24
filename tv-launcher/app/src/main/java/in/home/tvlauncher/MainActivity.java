@@ -25,8 +25,6 @@ import java.util.Locale;
 /** The home screen: one big button per channel, and one for Tirupati live. */
 public class MainActivity extends Activity {
     private static final int COLUMNS = 2;
-    /** One colour per channel, kept dark so that only the selected one is bright. */
-    private static final int[] COLORS = {0xFF7E3A14, 0xFF2B3070, 0xFF1F5230, 0xFF5C1D45};
     private static final String YOUTUBE_TV = "com.google.android.youtube.tv";
 
     private LinearLayout page;
@@ -139,7 +137,7 @@ public class MainActivity extends Activity {
                 row = new LinearLayout(this);
                 grid.addView(row, new LinearLayout.LayoutParams(-1, dp(174)));
             }
-            View tile = tile(channel.localName, channel.name, COLORS[count % COLORS.length], null);
+            View tile = tile(channel.localName, channel.name, null);
             tile.setOnClickListener(v -> {
                 if (busy()) return;
                 showOpening(channel.localName, channel.name, 5000);
@@ -151,7 +149,7 @@ public class MainActivity extends Activity {
         }
         if (count % COLUMNS != 0) row.addView(new View(this), cell());
 
-        View tirupati = tile("திருப்பதி", "Tirupati Live", Ui.KUMKUM, new TempleView(this));
+        View tirupati = tile("திருப்பதி", "Tirupati Live", new TempleView(this));
         tirupati.setOnClickListener(v -> openTirupati());
         LinearLayout side = new LinearLayout(this);
         side.addView(tirupati, cell());
@@ -276,13 +274,13 @@ public class MainActivity extends Activity {
         return params;
     }
 
-    private View tile(String localName, String name, int color, View picture) {
+    private View tile(String localName, String name, View picture) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.START | Gravity.BOTTOM);
         tile.setPadding(dp(34), dp(28), dp(26), dp(28));
         tile.setFocusable(true);
-        tile.setBackground(new DecoDrawable(this, color, true, picture == null));
+        tile.setBackground(new DecoDrawable(this, Ui.PEACOCK_LIGHT, true, picture == null));
         tile.setContentDescription(name);
         if (picture != null) {
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, 0, 1);

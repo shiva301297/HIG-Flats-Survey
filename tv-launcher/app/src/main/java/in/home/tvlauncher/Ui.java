@@ -17,11 +17,11 @@ import android.widget.TextView;
 
 import java.util.function.IntConsumer;
 
-/** Colours and controls shared by both screens. Turmeric in a maroon frame always means "selected". */
+/** Colours and controls shared by both screens. Everything is peacock, except the one
+ * selected thing, which is turmeric in a maroon frame. */
 final class Ui {
     static final int PEACOCK = 0xFF0B3B3C;
     static final int PEACOCK_LIGHT = 0xFF155354;
-    static final int KUMKUM = 0xFF74201F;
     static final int MAROON = 0xFF7B1126;
     static final int BRASS = 0xFFB8964A;
     static final int TURMERIC = 0xFFFFC22E;
