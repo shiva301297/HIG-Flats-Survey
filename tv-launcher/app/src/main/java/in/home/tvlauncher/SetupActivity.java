@@ -9,6 +9,7 @@ import android.media.tv.TvInputInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.util.Log;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -16,6 +17,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.List;
@@ -87,7 +89,8 @@ public class SetupActivity extends Activity {
         row("Always show Easy TV", HomeKeeperService.switchOn(this) ? "On" : "Off",
                 () -> open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
         option("When the TV turns on", Settings.CHANNEL_AT_START, true, "Last channel", "Easy TV");
-        row("If Always show turns itself off", "Allow restricted settings", this::openAppInfo);
+        row("Always show does not stay on?", "Fix it", this::explainFix);
+        row("Allow restricted settings", "If the TV offers it", this::openAppInfo);
 
         heading("If the wrong channel opens");
         option("Type the number twice", Settings.TYPE_TWICE, true, "On", "Off");
@@ -123,6 +126,73 @@ public class SetupActivity extends Activity {
                     settings.edit().putBoolean(key, i == 0).apply();
                     build();
                 }));
+    }
+
+    private void explainFix() {
+        Ui.show(new AlertDialog.Builder(this).setTitle("Fix Always show")
+                .setMessage("Easy TV can fix this itself. Do these once:\n\n"
+                        + "1. In TV settings, open System, then About.\n"
+                        + "2. Press OK on \"Android TV OS build\" 7 times.\n"
+                        + "3. Go back to System, open Developer options and turn on "
+                        + "USB debugging.\n"
+                        + "4. Come back here and choose Fix now. When the TV asks to allow "
+                        + "debugging, choose Always allow, then Allow.")
+                .setPositiveButton("Fix now", (d, w) -> fixAlwaysShow())
+                .setNegativeButton("Open TV settings",
+                        (d, w) -> open(android.provider.Settings.ACTION_SETTINGS)));
+    }
+
+    private void fixAlwaysShow() {
+        AlertDialog wait = message("Fixing. If the TV asks to allow debugging, choose Allow.");
+        new Thread(() -> {
+            String result = runFix();
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                wait.dismiss();
+                build();
+                message(result);
+            });
+        }).start();
+    }
+
+    private String runFix() {
+        String app = getPackageName();
+        LocalAdb adb;
+        try {
+            adb = new LocalAdb(
+                    Identity.load(Settings.identityFile(this)), LocalAdb.PORT, 90 * 1000);
+        } catch (LocalAdb.NotAllowed e) {
+            return "The TV was not given permission. Choose Fix now again, then Allow.";
+        } catch (ConnectException e) {
+            return "USB debugging is not on, or this TV does not offer it to apps. Turn on USB "
+                    + "debugging in Developer options, restart the TV and try again.";
+        } catch (IOException | GeneralSecurityException e) {
+            return "Could not connect to the TV's debugging service: " + e.getMessage();
+        }
+        try (LocalAdb open = adb) {
+            open.run("pm grant " + app + " android.permission.WRITE_SECURE_SETTINGS");
+            // These help on some TVs and do not exist on others, so failing is fine.
+            for (String extra : new String[] {
+                    "appops set " + app + " ACCESS_RESTRICTED_SETTINGS allow",
+                    "cmd deviceidle whitelist +" + app,
+                    "cmd package set-home-activity " + app + "/.MainActivity"}) {
+                try {
+                    open.run(extra);
+                } catch (IOException e) {
+                    Log.w("EasyTv", "Skipped: " + extra, e);
+                }
+            }
+            HomeKeeperService.switchOn(this);
+            Thread.sleep(3000); // Some TVs switch it off again at once.
+        } catch (IOException e) {
+            return "The TV refused the fix: " + e.getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return HomeKeeperService.isOn(this)
+                ? "Fixed. Always show is on. Press Home to try it. You can now turn USB "
+                        + "debugging off."
+                : "Permission was given, but this TV switched Always show off again.";
     }
 
     private void openAppInfo() {

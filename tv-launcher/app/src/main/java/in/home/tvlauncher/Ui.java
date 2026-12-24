@@ -132,11 +132,17 @@ final class Ui {
             params.setMarginStart(dp(context, 10));
             button.setLayoutParams(params);
         }
+        // Start on the main button, unless there is something to fill in or pick from.
+        Button main = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        if (main != null && dialog.findViewById(android.R.id.edit) == null) {
+            main.post(main::requestFocus);
+        }
         return dialog;
     }
 
     static EditText field(Context context, String value, int type) {
         EditText field = new EditText(context);
+        field.setId(android.R.id.edit);
         field.setInputType(type);
         field.setText(value);
         field.setTextSize(20);

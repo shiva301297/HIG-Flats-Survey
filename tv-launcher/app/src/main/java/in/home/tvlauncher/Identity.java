@@ -35,10 +35,14 @@ final class Identity {
 
     private final SSLContext context;
     final X509Certificate certificate;
+    final PrivateKey key;
 
     private Identity(KeyStore store) throws GeneralSecurityException {
         certificate = (X509Certificate) store.getCertificate(ALIAS);
-        if (certificate == null) throw new GeneralSecurityException("Key file is incomplete");
+        key = (PrivateKey) store.getKey(ALIAS, PASSWORD);
+        if (certificate == null || key == null) {
+            throw new GeneralSecurityException("Key file is incomplete");
+        }
         KeyManagerFactory keys =
                 KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         keys.init(store, PASSWORD);

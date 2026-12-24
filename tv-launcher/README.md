@@ -23,8 +23,12 @@ over PatchWall. "When the TV turns on" in Setup changes what is shown.
 ## If "Always show" turns itself off
 
 Android 13 and later block this switch for apps installed from a file, and some TVs clear it. First
-try Setup, "If Always show turns itself off", and look for "Allow restricted settings". Many TVs do not
-offer it. The lasting fix is done once from a computer with ADB:
+try Setup, "Allow restricted settings", and look for "Allow restricted settings". Many TVs do not
+offer it.
+
+The lasting fix needs no computer: turn on USB debugging as in step 1 below, then in Setup choose
+"Always show does not stay on?" and "Fix now". Easy TV connects to the TV's own debugging service and
+the TV asks you to allow it. If the TV does not offer that service to apps, use a computer with ADB:
 
 1. On the TV, open Settings > System > About and press OK on the build number seven times. Then switch
    on USB debugging (and wireless debugging if shown) in Developer options.
