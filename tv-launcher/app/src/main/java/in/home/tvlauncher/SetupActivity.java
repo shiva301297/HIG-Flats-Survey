@@ -34,7 +34,7 @@ public class SetupActivity extends Activity {
     private static String pairingName;
 
     private LinearLayout list;
-    private int selected = 2; // The first row, after the title and a heading.
+    private int selected = 3; // The first row, after the title, divider and a heading.
     private SharedPreferences settings;
 
     @Override
@@ -62,6 +62,7 @@ public class SetupActivity extends Activity {
         list.removeAllViews();
         TextView title = Ui.label(this, "Easy TV setup", 30, true);
         list.addView(title);
+        list.addView(new DecoDivider(this), new LinearLayout.LayoutParams(-1, Ui.dp(this, 26)));
 
         String input = settings.getString(Settings.HDMI_INPUT, null);
         String box = settings.getString(Settings.BOX_NAME, null);
@@ -107,11 +108,6 @@ public class SetupActivity extends Activity {
                 }));
 
         heading("TV");
-        row("Use the normal home screen", "10 minutes", () -> {
-            settings.edit().putLong(Settings.KEEPER_PAUSED_UNTIL,
-                    System.currentTimeMillis() + 10 * 60 * 1000).apply();
-            openNormalHome();
-        });
         row("Open TV settings", "", () -> open(android.provider.Settings.ACTION_SETTINGS));
         row("Finish setup", "", this::finish);
 
@@ -202,20 +198,6 @@ public class SetupActivity extends Activity {
         } catch (ActivityNotFoundException e) {
             message("This TV does not have that settings page.");
         }
-    }
-
-    private void openNormalHome() {
-        // Named directly, because this app may itself be the home app.
-        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        for (String app : HomeKeeperService.STOCK_HOMES) {
-            try {
-                startActivity(new Intent(home).setPackage(app));
-                return;
-            } catch (ActivityNotFoundException e) {
-                // Try the next one.
-            }
-        }
-        message("The normal home screen was not found. Use \"Open TV settings\" instead.");
     }
 
     private void heading(String text) {

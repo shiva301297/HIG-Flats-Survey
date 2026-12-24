@@ -144,6 +144,23 @@ final class Tv {
         }
     }
 
+    /** Shows the TV's own home screen. It is named directly, as this app may be the home app. */
+    static void showOriginalHome(Activity activity) {
+        HomeKeeperService.pause(activity);
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        for (String app : HomeKeeperService.STOCK_HOMES) {
+            try {
+                activity.startActivity(new Intent(home).setPackage(app));
+                return;
+            } catch (ActivityNotFoundException | SecurityException e) {
+                Log.i(TAG, "No home screen in " + app);
+            }
+        }
+        HomeKeeperService.endPause(activity);
+        toast(activity, "The original home screen was not found on this TV.");
+    }
+
     static void toast(Context context, String text) {
         Context app = context.getApplicationContext();
         MAIN.post(() -> Toast.makeText(app, text, Toast.LENGTH_LONG).show());

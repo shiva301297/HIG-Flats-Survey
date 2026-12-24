@@ -20,6 +20,8 @@ When the TV turns on it then goes to the last channel watched (Sun TV at first).
 shows the Easy TV buttons. On Xiaomi TVs, which open PatchWall from the Home button, Easy TV opens
 over PatchWall. "When the TV turns on" in Setup changes what is shown.
 
+"Original home screen", next to Setup, shows the TV's own home screen. Press Home to return.
+
 ## If "Always show" turns itself off
 
 Android 13 and later block this switch for apps installed from a file, and some TVs clear it. First

@@ -25,8 +25,8 @@ import java.util.Locale;
 /** The home screen: one big button per channel, and one for Tirupati live. */
 public class MainActivity extends Activity {
     private static final int COLUMNS = 2;
-    /** One colour per channel, so that each can be told apart without reading. */
-    private static final int[] COLORS = {0xFFB8461A, 0xFF3C419E, 0xFF2E7238, 0xFF86275F};
+    /** One colour per channel, kept dark so that only the selected one is bright. */
+    private static final int[] COLORS = {0xFF7E3A14, 0xFF2B3070, 0xFF1F5230, 0xFF5C1D45};
     private static final String YOUTUBE_TV = "com.google.android.youtube.tv";
 
     private LinearLayout page;
@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(40), dp(24), dp(40), dp(16));
+        page.setPadding(dp(40), dp(18), dp(40), dp(18));
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         opening = new TextView(this);
         opening.setBackgroundColor(Ui.PEACOCK);
@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         HomeKeeperService.switchOn(this);
+        HomeKeeperService.endPause(this);
         int start = getIntent().getIntExtra(EXTRA_START, 0);
         getIntent().removeExtra(EXTRA_START);
         if (start != 0) showStartChannel(start);
@@ -118,6 +119,7 @@ public class MainActivity extends Activity {
     private void build() {
         page.removeAllViews();
         page.addView(header());
+        page.addView(new DecoDivider(this), new LinearLayout.LayoutParams(-1, dp(22)));
 
         LinearLayout columns = new LinearLayout(this);
         page.addView(columns, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -135,7 +137,7 @@ public class MainActivity extends Activity {
             if (channel.number.isEmpty()) continue;
             if (count % COLUMNS == 0) {
                 row = new LinearLayout(this);
-                grid.addView(row, new LinearLayout.LayoutParams(-1, dp(178)));
+                grid.addView(row, new LinearLayout.LayoutParams(-1, dp(174)));
             }
             View tile = tile(channel.localName, channel.name, COLORS[count % COLORS.length], null);
             tile.setOnClickListener(v -> {
@@ -153,34 +155,46 @@ public class MainActivity extends Activity {
         tirupati.setOnClickListener(v -> openTirupati());
         LinearLayout side = new LinearLayout(this);
         side.addView(tirupati, cell());
-        LinearLayout.LayoutParams sideSize = new LinearLayout.LayoutParams(0, dp(356), 1);
+        LinearLayout.LayoutParams sideSize = new LinearLayout.LayoutParams(0, dp(348), 1);
         columns.addView(side, sideSize);
 
-        TextView setup = Ui.label(this, "Setup: hold OK", 15, false);
-        setup.setDuplicateParentStateEnabled(false);
-        setup.setPadding(dp(16), dp(6), dp(16), dp(6));
-        setup.setFocusable(true);
-        setup.setBackground(Ui.surface(this, Ui.PEACOCK, 8));
+        LinearLayout footer = new LinearLayout(this);
+        TextView original = footerButton("Original home screen");
+        original.setOnClickListener(v -> Tv.showOriginalHome(this));
+        footer.addView(original);
+        TextView setup = footerButton("Setup: hold OK");
         // A long press keeps the settings out of the way of accidental clicks.
         setup.setOnLongClickListener(v -> {
             startActivity(new Intent(this, SetupActivity.class));
             return true;
         });
+        footer.addView(setup);
         LinearLayout.LayoutParams corner = new LinearLayout.LayoutParams(-2, -2);
         corner.gravity = Gravity.END;
-        corner.setMarginEnd(dp(8));
-        page.addView(setup, corner);
+        page.addView(footer, corner);
 
         // Before the window is attached Android assumes a touch screen and ignores focus requests.
         View first = start != null ? start : tirupati;
         first.post(first::requestFocus);
     }
 
+    private TextView footerButton(String text) {
+        TextView button = Ui.label(this, text, 17, false);
+        button.setDuplicateParentStateEnabled(false);
+        button.setPadding(dp(22), dp(10), dp(22), dp(10));
+        button.setFocusable(true);
+        button.setBackground(Ui.surface(this, Ui.PEACOCK_LIGHT));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMargins(dp(8), 0, dp(8), 0);
+        button.setLayoutParams(params);
+        return button;
+    }
+
     private View header() {
         Locale tamil = new Locale("ta", "IN");
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(8), 0, dp(8), dp(8));
+        header.setPadding(dp(8), 0, dp(8), 0);
         String date = new SimpleDateFormat("EEEE, d MMMM", tamil).format(new Date());
         TextView dayText = Ui.label(this, date, 26, false);
         header.addView(dayText, new LinearLayout.LayoutParams(0, -2, 1));
@@ -266,9 +280,9 @@ public class MainActivity extends Activity {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.START | Gravity.BOTTOM);
-        tile.setPadding(dp(20), dp(18), dp(20), dp(14));
+        tile.setPadding(dp(34), dp(28), dp(26), dp(28));
         tile.setFocusable(true);
-        tile.setBackground(Ui.surface(this, color, 10));
+        tile.setBackground(new DecoDrawable(this, color, true, picture == null));
         tile.setContentDescription(name);
         if (picture != null) {
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, 0, 1);
@@ -276,7 +290,7 @@ public class MainActivity extends Activity {
             tile.addView(picture, size);
         }
         boolean hasLocal = !localName.isEmpty();
-        if (hasLocal) tile.addView(tileLabel(localName, 36, true));
+        if (hasLocal) tile.addView(tileLabel(localName, 34, true));
         tile.addView(tileLabel(name, hasLocal ? 22 : 34, !hasLocal));
         tile.setOnFocusChangeListener((v, focused) ->
                 v.animate().scaleX(focused ? 1.03f : 1).scaleY(focused ? 1.03f : 1)

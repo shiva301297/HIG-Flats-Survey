@@ -7,8 +7,6 @@ import android.content.DialogInterface;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -19,11 +17,13 @@ import android.widget.TextView;
 
 import java.util.function.IntConsumer;
 
-/** Colours and controls shared by both screens. Turmeric always and only means "selected". */
+/** Colours and controls shared by both screens. Turmeric in a maroon frame always means "selected". */
 final class Ui {
     static final int PEACOCK = 0xFF0B3B3C;
     static final int PEACOCK_LIGHT = 0xFF155354;
-    static final int KUMKUM = 0xFFA3262A;
+    static final int KUMKUM = 0xFF74201F;
+    static final int MAROON = 0xFF7B1126;
+    static final int BRASS = 0xFFB8964A;
     static final int TURMERIC = 0xFFFFC22E;
     static final int JASMINE = 0xFFFFF6DF;
     static final int INK = 0xFF1E1400;
@@ -37,18 +37,9 @@ final class Ui {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
-    static Drawable surface(Context context, int color, int radius) {
-        StateListDrawable states = new StateListDrawable();
-        states.addState(FOCUSED, filled(context, TURMERIC, radius));
-        states.addState(OTHER, filled(context, color, radius));
-        return states;
-    }
-
-    private static GradientDrawable filled(Context context, int color, int radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(context, radius));
-        return shape;
+    /** The background of a list row, field or small button. */
+    static Drawable surface(Context context, int color) {
+        return new DecoDrawable(context, color, false, false);
     }
 
     static ColorStateList inkWhenFocused() {
@@ -72,7 +63,7 @@ final class Ui {
         row.setPadding(dp(context, 18), dp(context, 11), dp(context, 18), dp(context, 11));
         row.setMinimumHeight(dp(context, 50));
         row.setFocusable(true);
-        row.setBackground(surface(context, PEACOCK_LIGHT, 8));
+        row.setBackground(surface(context, PEACOCK_LIGHT));
         row.setOnClickListener(v -> action.run());
         row.setContentDescription(value.isEmpty() ? title : title + ", " + value);
         row.addView(label(context, title, 18, false), new LinearLayout.LayoutParams(0, -2, 1));
@@ -116,7 +107,10 @@ final class Ui {
         AlertDialog dialog = builder.show();
         Context context = dialog.getContext();
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(filled(context, PEACOCK, 12));
+            dialog.getWindow().setBackgroundDrawable(
+                    new DecoDrawable(context, PEACOCK, true, false));
+            int inside = dp(context, 16); // Keeps the buttons off the brass line.
+            dialog.getWindow().getDecorView().setPadding(inside, inside, inside, inside);
         }
         int[] buttons = {DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE};
         for (int which : buttons) {
@@ -125,7 +119,7 @@ final class Ui {
             button.setAllCaps(false);
             button.setTextSize(18);
             button.setTextColor(inkWhenFocused());
-            button.setBackground(surface(context, PEACOCK_LIGHT, 8));
+            button.setBackground(surface(context, PEACOCK_LIGHT));
             button.setPadding(dp(context, 24), 0, dp(context, 24), 0);
             LinearLayout.LayoutParams params =
                     (LinearLayout.LayoutParams) button.getLayoutParams();
@@ -147,7 +141,7 @@ final class Ui {
         field.setText(value);
         field.setTextSize(20);
         field.setTextColor(inkWhenFocused());
-        field.setBackground(surface(context, PEACOCK_LIGHT, 8));
+        field.setBackground(surface(context, PEACOCK_LIGHT));
         field.setPadding(dp(context, 16), dp(context, 10), dp(context, 16), dp(context, 10));
         return field;
     }

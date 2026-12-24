@@ -23,13 +23,14 @@ import java.util.List;
  */
 public class HomeKeeperService extends AccessibilityService {
     static final List<String> STOCK_HOMES = Arrays.asList(
-            "com.mitv.tvhome.atv", // Xiaomi PatchWall, where the Home button leads on Xiaomi TVs
             "com.google.android.apps.tv.launcherx",
+            "com.mitv.tvhome.atv", // Xiaomi PatchWall, where the Home button leads on some models
             "com.google.android.tvlauncher",
             "com.google.android.leanbacklauncher");
     static final long BOOT_WINDOW_MS = 3 * 60 * 1000;
     // How long the TV's own home screen may take to show up, unasked, after the TV turns on.
     private static final long AFTER_BOOT_MS = 30 * 1000;
+    private static final long PAUSE_MS = 10 * 60 * 1000;
     private static final long AFTER_WAKE_MS = 8 * 1000;
 
     private final BroadcastReceiver screenOn = new BroadcastReceiver() {
@@ -103,6 +104,7 @@ public class HomeKeeperService extends AccessibilityService {
     private void tvStarted(long settleMs) {
         start = (int) (SystemClock.elapsedRealtime() / 1000) + 1;
         startingUntil = SystemClock.elapsedRealtime() + settleMs;
+        endPause(this);
         openLauncher();
     }
 
@@ -122,12 +124,22 @@ public class HomeKeeperService extends AccessibilityService {
         int key = event.getKeyCode();
         // Xiaomi remotes may send ALL_APPS for their Home button.
         if (key != KeyEvent.KEYCODE_HOME && key != KeyEvent.KEYCODE_ALL_APPS) return false;
-        if (isPaused()) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             startingUntil = 0; // Someone asked for the buttons, so do not go back to the channel.
+            endPause(this); // Home is also the way back from the original home screen.
             openLauncher();
         }
         return true;
+    }
+
+    /** Leaves the original home screen alone until Home is pressed, or for ten minutes. */
+    static void pause(Context context) {
+        Settings.of(context).edit().putLong(Settings.KEEPER_PAUSED_UNTIL,
+                System.currentTimeMillis() + PAUSE_MS).apply();
+    }
+
+    static void endPause(Context context) {
+        Settings.of(context).edit().remove(Settings.KEEPER_PAUSED_UNTIL).apply();
     }
 
     private boolean isPaused() {
