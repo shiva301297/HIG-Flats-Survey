@@ -46,6 +46,13 @@ Easy TV then switches "Always show" on by itself whenever it opens and when the 
 
     adb shell pm revoke in.home.tvlauncher android.permission.WRITE_SECURE_SETTINGS
 
+## If Easy TV does not open when the TV turns on
+
+Some Xiaomi TVs force-stop every added app about two seconds after the Power button is pressed, and
+only start the chosen home app again. "Fix now" asks the TV to make Easy TV the home app, lets it open
+by itself, and says whether the TV accepted. Run it again after updating from a version before 1.7.
+"Start-up report" in Setup shows what happened the last time the TV turned off and on.
+
 ## If the wrong channel opens
 
 The box's idle screen can swallow the first digit. Easy TV clears that screen first, then types the

@@ -1,12 +1,9 @@
 package in.home.tvlauncher;
 
 import android.accessibilityservice.AccessibilityService;
-import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.os.SystemClock;
 import android.provider.Settings.Secure;
 import android.view.KeyEvent;
@@ -18,8 +15,7 @@ import java.util.List;
 
 /**
  * Android TV does not let another app become the home screen. So when the normal home screen opens
- * with the Home button, this opens the launcher on top of it. When the TV turns on, it brings back
- * the last channel.
+ * with the Home button, this opens the launcher on top of it.
  */
 public class HomeKeeperService extends AccessibilityService {
     static final List<String> STOCK_HOMES = Arrays.asList(
@@ -27,19 +23,26 @@ public class HomeKeeperService extends AccessibilityService {
             "com.mitv.tvhome.atv", // Xiaomi PatchWall, where the Home button leads on some models
             "com.google.android.tvlauncher",
             "com.google.android.leanbacklauncher");
-    static final long BOOT_WINDOW_MS = 3 * 60 * 1000;
-    // How long the TV's own home screen may take to show up, unasked, after the TV turns on.
-    private static final long AFTER_BOOT_MS = 30 * 1000;
     private static final long PAUSE_MS = 10 * 60 * 1000;
-    private static final long AFTER_WAKE_MS = 8 * 1000;
+    private static boolean running;
 
-    private final BroadcastReceiver screenOn = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            // Without a start channel, leave the TV on whatever it was showing.
-            if (Settings.channelAtStart(context)) tvStarted(AFTER_WAKE_MS);
-        }
-    };
+    static boolean isRunning() {
+        return running;
+    }
+
+    /**
+     * After a forced stop the service can be listed as on without running. Taking it off the list
+     * and putting it back makes Android start it again.
+     */
+    static void restartIfStuck(Context context) {
+        if (running || !isOn(context)) return;
+        List<ComponentName> others = enabledServices(context);
+        others.remove(new ComponentName(context, HomeKeeperService.class));
+        if (!save(context, others)) return;
+        Context app = context.getApplicationContext();
+        Tv.MAIN.postDelayed(() -> switchOn(app), 1000);
+        Startup.log(context, "Always show restarted");
+    }
 
     static boolean isOn(Context context) {
         return enabledServices(context).contains(new ComponentName(context, HomeKeeperService.class));
@@ -53,6 +56,12 @@ public class HomeKeeperService extends AccessibilityService {
         if (isOn(context)) return true;
         List<ComponentName> services = enabledServices(context);
         services.add(new ComponentName(context, HomeKeeperService.class));
+        if (!save(context, services)) return false;
+        Startup.log(context, "Always show switched back on");
+        return true;
+    }
+
+    private static boolean save(Context context, List<ComponentName> services) {
         StringBuilder list = new StringBuilder();
         for (ComponentName service : services) {
             if (list.length() > 0) list.append(':');
@@ -80,32 +89,19 @@ public class HomeKeeperService extends AccessibilityService {
         return services;
     }
 
-    private int start;
-    private long startingUntil;
-
     @Override
-    public void onCreate() {
-        super.onCreate();
-        registerReceiver(screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
+    protected void onServiceConnected() {
+        running = true;
+        // At start-up the home screen can appear before this service does.
+        if (SystemClock.elapsedRealtime() < Startup.BOOT_WINDOW_MS) {
+            Startup.begin(this, "Always show started", Startup.AFTER_BOOT_MS);
+        }
     }
 
     @Override
     public void onDestroy() {
-        unregisterReceiver(screenOn);
+        running = false;
         super.onDestroy();
-    }
-
-    @Override
-    protected void onServiceConnected() {
-        // At start-up the home screen can appear before this service does.
-        if (SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) tvStarted(AFTER_BOOT_MS);
-    }
-
-    private void tvStarted(long settleMs) {
-        start = (int) (SystemClock.elapsedRealtime() / 1000) + 1;
-        startingUntil = SystemClock.elapsedRealtime() + settleMs;
-        endPause(this);
-        openLauncher();
     }
 
     @Override
@@ -125,7 +121,7 @@ public class HomeKeeperService extends AccessibilityService {
         // Xiaomi remotes may send ALL_APPS for their Home button.
         if (key != KeyEvent.KEYCODE_HOME && key != KeyEvent.KEYCODE_ALL_APPS) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            startingUntil = 0; // Someone asked for the buttons, so do not go back to the channel.
+            Startup.cancel();
             endPause(this); // Home is also the way back from the original home screen.
             openLauncher();
         }
@@ -148,13 +144,7 @@ public class HomeKeeperService extends AccessibilityService {
     }
 
     private void openLauncher() {
-        if (isPaused()) return;
-        Intent intent = new Intent(this, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (SystemClock.elapsedRealtime() < startingUntil) {
-            intent.putExtra(MainActivity.EXTRA_START, start);
-        }
-        startActivity(intent);
+        if (!isPaused()) Startup.openLauncher(this);
     }
 
     @Override

@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Lets the launcher open by itself when the TV turns on. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Only granted over ADB. Lets the launcher switch its accessibility service back on. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -24,6 +26,7 @@
     </queries>
 
     <application
+        android:name=".App"
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:icon="@drawable/icon"

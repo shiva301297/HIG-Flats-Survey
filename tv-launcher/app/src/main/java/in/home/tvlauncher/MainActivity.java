@@ -6,7 +6,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.SystemClock;
+import android.os.PowerManager;
 import android.util.Log;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -31,8 +31,8 @@ public class MainActivity extends Activity {
     private TextView opening;
     /** Set by the home keeper when the TV has just started; numbers each start. */
     static final String EXTRA_START = "start";
-    private static int lastStart;
-    private static long lastStartAt;
+    private final Runnable checkKeeper =
+            () -> HomeKeeperService.restartIfStuck(getApplicationContext());
     private boolean visible;
     /** Changes whenever an opening message starts or ends, so that late results are ignored. */
     private int attempt;
@@ -55,10 +55,9 @@ public class MainActivity extends Activity {
         setContentView(root);
         if (state != null) {
             getIntent().removeExtra(EXTRA_START);
-        } else if (getIntent().hasCategory(Intent.CATEGORY_HOME) && lastStart == 0
-                && SystemClock.elapsedRealtime() < HomeKeeperService.BOOT_WINDOW_MS) {
-            // Chosen as the TV's home app, so Android itself opened this at start-up.
-            getIntent().putExtra(EXTRA_START, 1);
+        } else if (getIntent().hasCategory(Intent.CATEGORY_HOME) && !getIntent().hasExtra(EXTRA_START)
+                && Startup.isFreshStart(this)) {
+            getIntent().putExtra(EXTRA_START, Startup.beginAsHomeApp(this));
         }
     }
 
@@ -73,22 +72,24 @@ public class MainActivity extends Activity {
         super.onResume();
         HomeKeeperService.switchOn(this);
         HomeKeeperService.endPause(this);
+        Tv.MAIN.removeCallbacks(checkKeeper);
+        Tv.MAIN.postDelayed(checkKeeper, 4000);
+        // The TV may restart its home app while going to standby. Do not wake the Airtel box then.
+        if (!getSystemService(PowerManager.class).isInteractive()) return;
         int start = getIntent().getIntExtra(EXTRA_START, 0);
         getIntent().removeExtra(EXTRA_START);
-        if (start != 0) showStartChannel(start);
+        if (start != 0) showStart(start);
     }
 
-    private void showStartChannel(int start) {
+    private void showStart(int start) {
+        boolean first = Startup.markShown(this, start);
         Channel channel = Settings.startChannel(this);
         if (channel == null || !Settings.channelAtStart(this)) return;
-        long now = SystemClock.elapsedRealtime();
-        if (start == lastStart || lastStartAt != 0 && now - lastStartAt < 20000) {
-            // Two parts of the start-up led here, so the channel is already being set.
+        if (!first) {
+            // The normal home screen came up late and covered the picture. The channel is already set.
             Tv.showInput(this, Settings.of(this).getString(Settings.HDMI_INPUT, ""));
             return;
         }
-        lastStart = start;
-        lastStartAt = now;
         showOpening(channel.localName, channel.name, 5000);
         if (!Tv.watchAtStart(this, channel)) hideOpening();
     }

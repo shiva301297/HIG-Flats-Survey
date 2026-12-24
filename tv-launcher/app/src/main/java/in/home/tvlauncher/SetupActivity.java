@@ -91,6 +91,7 @@ public class SetupActivity extends Activity {
                 () -> open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
         option("When the TV turns on", Settings.CHANNEL_AT_START, true, "Last channel", "Easy TV");
         row("Always show does not stay on?", "Fix it", this::explainFix);
+        row("Start-up report", "Take a photo of this", () -> message(Startup.report(this)));
         row("Allow restricted settings", "If the TV offers it", this::openAppInfo);
 
         heading("If the wrong channel opens");
@@ -171,6 +172,8 @@ public class SetupActivity extends Activity {
             for (String extra : new String[] {
                     "appops set " + app + " ACCESS_RESTRICTED_SETTINGS allow",
                     "cmd deviceidle whitelist +" + app,
+                    "appops set " + app + " SYSTEM_ALERT_WINDOW allow",
+                    "appops set " + app + " AUTO_START allow",
                     "cmd package set-home-activity " + app + "/.MainActivity"}) {
                 try {
                     open.run(extra);
@@ -186,8 +189,11 @@ public class SetupActivity extends Activity {
             Thread.currentThread().interrupt();
         }
         return HomeKeeperService.isOn(this)
-                ? "Fixed. Always show is on. Press Home to try it. You can now turn USB "
-                        + "debugging off."
+                ? "Fixed. Always show is on. Now turn the TV off and on to try it.\n\n"
+                        + (Startup.isHomeApp(this)
+                                ? "Easy TV is now this TV's home app."
+                                : "This TV did not accept Easy TV as its home app, so it may not "
+                                        + "open when the TV turns on.")
                 : "Permission was given, but this TV switched Always show off again.";
     }
 
