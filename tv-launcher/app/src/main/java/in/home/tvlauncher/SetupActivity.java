@@ -102,6 +102,11 @@ public class SetupActivity extends Activity {
         });
 
         heading("5. Always show Easy TV");
+        boolean atStart = settings.getBoolean(Settings.CHANNEL_AT_START, true);
+        row("When the TV turns on, show " + (atStart ? "the last channel" : "Easy TV"), () -> {
+            settings.edit().putBoolean(Settings.CHANNEL_AT_START, !atStart).apply();
+            build();
+        });
         row("Open Accessibility settings and switch on Easy TV",
                 () -> open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
         row("Use the normal home screen for 10 minutes", () -> {

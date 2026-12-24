@@ -10,6 +10,7 @@ import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Switches the TV to the Airtel box and changes the box's channel. */
 final class Tv {
@@ -26,6 +28,10 @@ final class Tv {
     static final Handler MAIN = new Handler(Looper.getMainLooper());
     // One at a time, so two quick clicks cannot mix up their digits.
     private static final ExecutorService BOX = Executors.newSingleThreadExecutor();
+
+    // After a power cut, the box and the Wi-Fi need a few minutes to come back.
+    private static final long START_PATIENCE_MS = 3 * 60 * 1000;
+    private static final AtomicInteger LATEST = new AtomicInteger();
 
     private Tv() {}
 
@@ -52,6 +58,15 @@ final class Tv {
     }
 
     static boolean watch(Activity activity, Channel channel) {
+        return watch(activity, channel, 0);
+    }
+
+    /** Shows a channel when the TV starts, and keeps trying while the box is still starting. */
+    static boolean watchAtStart(Activity activity, Channel channel) {
+        return watch(activity, channel, START_PATIENCE_MS);
+    }
+
+    private static boolean watch(Activity activity, Channel channel, long patienceMs) {
         SharedPreferences settings = Settings.of(activity);
         String input = settings.getString(Settings.HDMI_INPUT, null);
         String host = settings.getString(Settings.BOX_HOST, null);
@@ -64,34 +79,56 @@ final class Tv {
             return false;
         }
         Context app = activity.getApplicationContext();
-        BOX.execute(() -> tune(app, channel));
+        Settings.rememberChannel(app, channel);
+        int request = LATEST.incrementAndGet();
+        long giveUpAt = SystemClock.elapsedRealtime() + patienceMs;
+        BOX.execute(() -> tune(app, channel, request, giveUpAt));
         return true;
     }
 
-    private static void tune(Context app, Channel channel) {
+    /** Drops a channel change that is still waiting for the box. */
+    static void cancelPending() {
+        LATEST.incrementAndGet();
+    }
+
+    private static void tune(Context app, Channel channel, int request, long giveUpAt) {
+        try {
+            while (request == LATEST.get()) {
+                try {
+                    tuneOnce(app, channel);
+                    return;
+                } catch (IOException | GeneralSecurityException e) {
+                    Log.w(TAG, "Channel change failed", e);
+                    if (SystemClock.elapsedRealtime() >= giveUpAt) {
+                        toast(app, "Airtel box is not answering. Is it switched on?\n"
+                                + "ஏர்டெல் பாக்ஸ் ஆன் செய்யப்பட்டுள்ளதா?");
+                        return;
+                    }
+                }
+                Thread.sleep(3000);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void tuneOnce(Context app, Channel channel)
+            throws IOException, GeneralSecurityException, InterruptedException {
         SharedPreferences settings = Settings.of(app);
         String host = settings.getString(Settings.BOX_HOST, "");
         int firstKey = settings.getInt(Settings.FIRST_KEY, 0);
         boolean pressOk = settings.getBoolean(Settings.PRESS_OK, false);
+        Identity identity = Identity.load(Settings.identityFile(app));
         try {
-            Identity identity = Identity.load(Settings.identityFile(app));
-            try {
-                BoxRemote.tune(identity, host, channel.number, firstKey, pressOk);
-            } catch (IOException first) {
-                // The router may have given the box a new address.
-                Log.w(TAG, "Box not reached at saved address", first);
-                String name = settings.getString(Settings.BOX_NAME, "");
-                String moved = BoxFinder.find(app, name).get(name);
-                if (moved == null) throw first;
-                BoxRemote.tune(identity, moved, channel.number, firstKey, pressOk);
-                settings.edit().putString(Settings.BOX_HOST, moved).apply();
-            }
-        } catch (IOException | GeneralSecurityException e) {
-            Log.w(TAG, "Channel change failed", e);
-            toast(app, "Airtel box is not answering. Is it switched on?\n"
-                    + "ஏர்டெல் பாக்ஸ் ஆன் செய்யப்பட்டுள்ளதா?");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            BoxRemote.tune(identity, host, channel.number, firstKey, pressOk);
+        } catch (IOException first) {
+            // The router may have given the box a new address.
+            Log.w(TAG, "Box not reached at saved address", first);
+            String name = settings.getString(Settings.BOX_NAME, "");
+            String moved = BoxFinder.find(app, name).get(name);
+            if (moved == null || moved.equals(host)) throw first;
+            BoxRemote.tune(identity, moved, channel.number, firstKey, pressOk);
+            settings.edit().putString(Settings.BOX_HOST, moved).apply();
         }
     }
 

@@ -28,6 +28,9 @@ public class MainActivity extends Activity {
 
     private LinearLayout page;
     private TextView opening;
+    /** Set by the home keeper when the TV has just started; numbers each start. */
+    static final String EXTRA_START = "start";
+    private static int lastStart;
     private boolean visible;
     /** Changes whenever an opening message starts or ends, so that late results are ignored. */
     private int attempt;
@@ -51,6 +54,34 @@ public class MainActivity extends Activity {
         opening.setVisibility(View.GONE);
         root.addView(opening, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        if (state != null) getIntent().removeExtra(EXTRA_START);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        int start = getIntent().getIntExtra(EXTRA_START, 0);
+        getIntent().removeExtra(EXTRA_START);
+        if (start != 0) showStartChannel(start);
+    }
+
+    private void showStartChannel(int start) {
+        Channel channel = Settings.startChannel(this);
+        if (channel == null || !Settings.channelAtStart(this)) return;
+        if (start == lastStart) {
+            // The normal home screen came up late and covered the picture. The channel is already set.
+            Tv.showInput(this, Settings.of(this).getString(Settings.HDMI_INPUT, ""));
+            return;
+        }
+        lastStart = start;
+        showOpening(channel.localName, channel.name, 5000);
+        if (!Tv.watchAtStart(this, channel)) hideOpening();
     }
 
     @Override
@@ -123,6 +154,7 @@ public class MainActivity extends Activity {
 
     private void openTirupati() {
         if (busy()) return;
+        Tv.cancelPending();
         int current = showOpening("திருப்பதி நேரலை", "Tirupati Live", 30000);
         String[] channels = YouTubeLive.tirupati(
                 Settings.of(this).getBoolean(Settings.TIRUPATI_TAMIL, false));

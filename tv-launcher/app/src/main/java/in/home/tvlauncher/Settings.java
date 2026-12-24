@@ -20,6 +20,8 @@ final class Settings {
     static final String FIRST_KEY = "first_key";
     static final String PRESS_OK = "press_ok";
     static final String KEEPER_PAUSED_UNTIL = "keeper_paused_until";
+    static final String CHANNEL_AT_START = "channel_at_start";
+    private static final String LAST_CHANNEL = "last_channel";
     static final String TIRUPATI_TAMIL = "tirupati_tamil";
     private static final String CHANNELS = "channels";
 
@@ -57,6 +59,28 @@ final class Settings {
         channels.add(new Channel("Star Vijay", "ஸ்டார் விஜய்", ""));
         channels.add(new Channel("Sun News", "சன் நியூஸ்", ""));
         return channels;
+    }
+
+    static void rememberChannel(Context context, Channel channel) {
+        of(context).edit().putString(LAST_CHANNEL, channel.number).apply();
+    }
+
+    /** The channel watched last, else the first one shown, else null. */
+    static Channel startChannel(Context context) {
+        String last = of(context).getString(LAST_CHANNEL, "");
+        Channel first = null;
+        for (Channel channel : channels(context)) {
+            if (channel.number.isEmpty()) continue;
+            if (channel.number.equals(last)) return channel;
+            if (first == null) first = channel;
+        }
+        return first;
+    }
+
+    static boolean channelAtStart(Context context) {
+        SharedPreferences settings = of(context);
+        return settings.getBoolean(CHANNEL_AT_START, true)
+                && settings.contains(HDMI_INPUT) && settings.contains(BOX_HOST);
     }
 
     static void saveChannels(Context context, List<Channel> channels) {
