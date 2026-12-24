@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
 
     private void build() {
         Ui.prepare(this);
-        opening.setBackgroundColor(Ui.look.background);
+        opening.setBackground(Ui.background());
         opening.setTextColor(Ui.look.text);
         page.removeAllViews();
         page.addView(header());

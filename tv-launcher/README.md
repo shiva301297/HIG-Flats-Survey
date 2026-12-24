@@ -22,7 +22,7 @@ over PatchWall. "When the TV turns on" in Settings changes what is shown.
 
 "Original home screen", next to Settings, shows the TV's own home screen. Press Home to return.
 
-Settings > Theme offers four looks: Art Deco, Kolam, Cinema and Daylight.
+Settings > Theme offers four looks: Art Deco, Kolam, Sunset and Modern.
 
 ## If "Always show" turns itself off
 

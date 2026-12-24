@@ -21,12 +21,12 @@ final class DividerView extends View {
         float dp = getResources().getDisplayMetrics().density;
         float x = getWidth() / 2f;
         float y = getHeight() / 2f;
-        if (Ui.look.style == Look.Style.PLAIN) {
-            canvas.drawRect(0, y - dp, getWidth(), y + dp, paint);
+        if (Ui.look.style == Look.Style.MODERN || Ui.look.style == Look.Style.GRADIENT) {
+            canvas.drawRect(8 * dp, y - dp, getWidth() - 8 * dp, y + 0.5f * dp, paint);
             return;
         }
         if (Ui.look.style != Look.Style.DECO) {
-            // A row of dots: a kolam's grid, or the lights over a cinema's door.
+            // A row of dots, like a kolam's grid.
             int count = Math.round(getWidth() / (16 * dp));
             for (int i = 0; i <= count; i++) {
                 float dot = 4 * dp + (getWidth() - 8 * dp) * i / count;

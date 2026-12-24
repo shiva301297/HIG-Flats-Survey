@@ -11,14 +11,15 @@ enum Look {
     KOLAM("Kolam, red earth and white", Style.KOLAM,
             0xFF4E1D14, 0xFF713020, 0xFFFFF8EE, 0xFFE0B9A2,
             0xFFFFFFFF, 0xFF3A120A, 0xFF1F6B3A, 0xFFFFC93C),
-    CINEMA("Cinema, black and red", Style.TICKET,
-            0xFF000000, 0xFF2A2A30, 0xFFF7F7F7, 0xFF74747E,
-            0xFFFFE9A8, 0xFF1A1200, 0xFFC4161C, 0xFFFFFFFF),
-    DAYLIGHT("Daylight, white and blue", Style.PLAIN,
-            0xFFDCE6F0, 0xFFFFFFFF, 0xFF12233D, 0xFF9DB1C7,
-            0xFF0B4FA8, 0xFFFFFFFF, 0xFFF28C00, 0xFF12233D);
+    // Its background and selected colours stand for gradients, see PanelDrawable.
+    SUNSET("Sunset, purple to orange", Style.GRADIENT,
+            0xFF4A1A66, 0x4D12062E, 0xFFFFFFFF, 0x66FFFFFF,
+            0xFFFFD25A, 0xFF2B0A33, 0xFFFFFFFF, 0xFF2B0A33),
+    MODERN("Modern, slate and aqua", Style.MODERN,
+            0xFF22304F, 0xFF354669, 0xFFFFFFFF, 0xFF5BE0D0,
+            0xFF5BE0D0, 0xFF082B33, 0xFF22304F, 0xFFFFFFFF);
 
-    enum Style { DECO, KOLAM, TICKET, PLAIN }
+    enum Style { DECO, KOLAM, GRADIENT, MODERN }
 
     final String title;
     final Style style;

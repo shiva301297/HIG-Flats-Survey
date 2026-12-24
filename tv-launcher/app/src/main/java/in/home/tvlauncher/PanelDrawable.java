@@ -4,10 +4,12 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /**
@@ -15,6 +17,8 @@ import android.graphics.drawable.Drawable;
  * one gets the selected colour inside a heavy frame, with a contrasting edge around it.
  */
 final class PanelDrawable extends Drawable {
+    static final int[] SKY = {0xFF241A63, 0xFF6E1F70, 0xFFB5403F};
+    private static final int[] SUN = {0xFFFFE27A, 0xFFFFA63D};
     private static final int RAYS = 7;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -42,9 +46,7 @@ final class PanelDrawable extends Drawable {
             fill(canvas, 0, look.edge);
             fill(canvas, edge, look.frame);
             fill(canvas, frame, look.selected);
-            if (large && look.style == Look.Style.TICKET) {
-                dots(canvas, (edge + frame) / 2, 4.5f, 13, look.edge); // Lights around the sign.
-            } else if (large && look.style == Look.Style.KOLAM) {
+            if (large && look.style == Look.Style.KOLAM) {
                 dots(canvas, frame + 6 * dp, 3, 9, look.frame);
             } else if (large && look.style == Look.Style.DECO) {
                 line(canvas, frame + 4 * dp, 2, look.frame);
@@ -53,13 +55,25 @@ final class PanelDrawable extends Drawable {
             fill(canvas, 0, color);
             if (large && look.style == Look.Style.KOLAM) {
                 dots(canvas, 9 * dp, 3, 9, look.line);
-            } else if (large) {
-                line(canvas, look.style == Look.Style.PLAIN ? dp : 7 * dp, 1.5f, look.line);
+            } else if (large && look.style == Look.Style.DECO) {
+                line(canvas, 7 * dp, 1.5f, look.line);
+            } else if (large && look.style == Look.Style.GRADIENT) {
+                line(canvas, dp, 1.5f, look.line);
             }
         }
         if (!ornament) return;
         if (look.style == Look.Style.DECO) drawSun(canvas);
         if (look.style == Look.Style.KOLAM) drawKolam(canvas);
+        if (look.style == Look.Style.MODERN) drawBar(canvas);
+    }
+
+    /** A short accent bar in the top left corner. */
+    private void drawBar(Canvas canvas) {
+        Rect b = getBounds();
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(focused ? look.selectedText : look.line);
+        canvas.drawRoundRect(b.left + 34 * dp, b.top + 28 * dp, b.left + 70 * dp, b.top + 34 * dp,
+                3 * dp, 3 * dp, paint);
     }
 
     /** A quarter sun in the top right corner, inside the frame. */
@@ -105,7 +119,24 @@ final class PanelDrawable extends Drawable {
     private void fill(Canvas canvas, float inset, int fillColor) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(fillColor);
+        paint.setShader(gradient(fillColor));
         canvas.drawPath(outline(inset), paint);
+        paint.setShader(null);
+    }
+
+    private Shader gradient(int fillColor) {
+        if (look.style != Look.Style.GRADIENT) return null;
+        int[] colors;
+        if (fillColor == look.background) {
+            colors = SKY;
+        } else if (fillColor == look.selected) {
+            colors = SUN;
+        } else {
+            return null;
+        }
+        Rect b = getBounds();
+        return new LinearGradient(b.left, b.top, b.right, b.bottom, colors, null,
+                Shader.TileMode.CLAMP);
     }
 
     private void stroke(float width, int strokeColor) {
@@ -139,11 +170,8 @@ final class PanelDrawable extends Drawable {
             case DECO:
                 stepped(l, t, r, m, (large ? 7 : 3) * dp);
                 break;
-            case TICKET:
-                ticket(l, t, r, m, (large ? 14 : 7) * dp);
-                break;
             default:
-                float full = look.style == Look.Style.KOLAM ? (large ? 30 : 22) : (large ? 16 : 10);
+                float full = look.style == Look.Style.MODERN ? (large ? 18 : 12) : (large ? 30 : 22);
                 float radius = Math.max(full * dp - inset, 3 * dp);
                 path.addRoundRect(l, t, r, m, radius, radius, Path.Direction.CW);
                 break;
@@ -161,20 +189,6 @@ final class PanelDrawable extends Drawable {
         };
         path.moveTo(points[0], points[1]);
         for (int i = 2; i < points.length; i += 2) path.lineTo(points[i], points[i + 1]);
-        path.close();
-    }
-
-    /** A cinema ticket: the corners are bitten out. */
-    private void ticket(float l, float t, float r, float m, float c) {
-        path.moveTo(l + c, t);
-        path.lineTo(r - c, t);
-        path.arcTo(r - c, t - c, r + c, t + c, 180, -90, false);
-        path.lineTo(r, m - c);
-        path.arcTo(r - c, m - c, r + c, m + c, 270, -90, false);
-        path.lineTo(l + c, m);
-        path.arcTo(l - c, m - c, l + c, m + c, 0, -90, false);
-        path.lineTo(l, t + c);
-        path.arcTo(l - c, t - c, l + c, t + c, 90, -90, false);
         path.close();
     }
 

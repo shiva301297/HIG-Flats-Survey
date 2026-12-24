@@ -2,6 +2,7 @@ package in.home.tvlauncher;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -29,7 +30,8 @@ final class TempleView extends View {
         boolean focused = false;
         for (int state : getDrawableState()) focused |= state == android.R.attr.state_focused;
         int stone = focused ? Ui.look.selectedText : Ui.look.text;
-        int gap = focused ? Ui.look.selected : Ui.look.panel;
+        int gap = focused ? Ui.look.selected
+                : Color.alpha(Ui.look.panel) == 255 ? Ui.look.panel : Ui.look.background;
         // Drawn on a grid 100 wide and 120 high, scaled to fit and standing on the bottom edge.
         float unit = Math.min(getWidth() / 100f, getHeight() / 120f);
         canvas.translate((getWidth() - 100 * unit) / 2, getHeight() - 120 * unit);

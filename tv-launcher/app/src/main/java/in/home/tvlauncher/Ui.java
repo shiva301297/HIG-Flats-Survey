@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -30,7 +31,13 @@ final class Ui {
     /** Applies the chosen look. Call before building a screen. */
     static void prepare(Activity activity) {
         look = Look.named(Settings.of(activity).getString(Settings.LOOK, ""));
-        activity.getWindow().setBackgroundDrawable(new ColorDrawable(look.background));
+        activity.getWindow().setBackgroundDrawable(background());
+    }
+
+    static Drawable background() {
+        return look.style == Look.Style.GRADIENT
+                ? new GradientDrawable(GradientDrawable.Orientation.TL_BR, PanelDrawable.SKY)
+                : new ColorDrawable(look.background);
     }
 
     static int dp(Context context, float value) {
